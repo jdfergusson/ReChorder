@@ -90,13 +90,20 @@
 {% endblock %}
 
 {% block title %}
+    {% if not song.is_deleted %}
     <a href="{% url 'song.print' song.id %}">
         <img class="img-btn right-aligned-img"
              src="{% static 'rechorder/icons/mdi-printer.svg' %}">
     </a>
+    {% endif %}
     <img class="img-btn right-aligned-img" id="btn-share"
          src="{% static 'rechorder/icons/mdi-share-outline.svg' %}">
 
+    {% if song.is_deleted %}
+    {# _song_title.html needs the transposer to fill in the key details, so just show the basics #}
+    <h1 id="song-title">{{ song.title }}</h1><br>
+    <h2 id="song-artist">{{ song.artist }}</h2>
+    {% else %}
     <div id="song-title-container">
         {% include 'rechorder/_song_title.html' %}
     </div>
@@ -142,11 +149,23 @@
     <div class="tab-container" id="font-resizer" hidden>
     {% include 'rechorder/_font_resizer.html' %}
     </div>
+    {% endif %}
 {% endblock %}
 
 {% block content %}
-    <div id="song">
-        {% include 'rechorder/_print_song.html' %}
-    </div>
+    {% if song.is_deleted %}
+        <div class="error-box">
+            <h2>This song is deleted</h2><br>
+            {% if user.is_admin %}
+                You can restore it from the <a href="{% url 'songs.deleted' %}">deleted songs</a> page
+            {% else %}
+                If you need this song, please contact an admin to restore it
+            {% endif %}
+        </div>
+    {% else %}
+        <div id="song">
+            {% include 'rechorder/_print_song.html' %}
+        </div>
+    {% endif %}
     {% include 'rechorder/_share_modal.html' %}
 {% endblock %}
