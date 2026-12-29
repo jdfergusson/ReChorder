@@ -56,10 +56,12 @@
 
 {% block title %}
 {% if item_in_set.item_type == ItemInSetType.SONG %}
-     <a href="{% url 'song' song.id %}">
-        <img class="img-btn right-aligned-img"
-             src="{% static 'rechorder/icons/mdi-pencil-outline.svg' %}">
-    </a>
+    {% if user %}
+        <a href="{% url 'song' song.id %}">
+            <img class="img-btn right-aligned-img"
+                 src="{% static 'rechorder/icons/mdi-pencil-outline.svg' %}">
+        </a>
+    {% endif %}
 
     <h2>
         <a href="{% url 'sets' %}">Beaming</a>

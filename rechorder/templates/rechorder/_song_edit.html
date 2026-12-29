@@ -58,6 +58,10 @@
                 success: function() {
                     window.location = "{% url 'songs' %}";
                 },
+                error: function() {
+                    $('#btn-editor-delete').html('Delete');
+                    $('#btn-editor-delete').prop('disabled', false);
+                },
             });
         });
         $('#delete-modal').show();
@@ -177,7 +181,7 @@
     <div class="modal-content">
         <img id="btn-delete-modal-close" class="img-btn modal-close" src="{% static 'rechorder/icons/mdi-close-box-outline.svg' %}">
         <h1>Delete Song</h1>
-        <p>Are you sure you want to delete this song? This is non-reversible.</p>
+        <p>Are you sure you want to delete this song? Only an admin can restore it.</p>
         <div class="editor-buttons">
             <button id="btn-ays-yes" type="button">Yes, delete</button>
             <button id="btn-ays-no" type="button">No, cancel</button>

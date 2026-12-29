@@ -206,6 +206,9 @@
 
 <div id="user-login">
     <h1 class="section-title">Log in</h1>
+    {% if login_required %}
+        <p>You need to log in to add or change songs and sets
+    {% endif %}
     <p><input id="user-login-username" placeholder="Username"/>
     <p><input type="password" id="user-login-password" placeholder="Password"/>
     <p><button type="button" id="btn-user-login">Log In</button>

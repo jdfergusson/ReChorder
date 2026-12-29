@@ -286,9 +286,11 @@
 
 {% block title %}
 
-    <a href="{% url 'song.create' %}">
-        <img class="img-actions right-aligned-img" src="{% static 'rechorder/icons/mdi-file-plus-outline.svg' %}">
-    </a>
+    {% if user %}
+        <a href="{% url 'song.create' %}">
+            <img class="img-actions right-aligned-img" src="{% static 'rechorder/icons/mdi-file-plus-outline.svg' %}">
+        </a>
+    {% endif %}
     {% if user.is_admin %}
         <a href="{% url 'songs.deleted' %}" title="Deleted songs">
             <img class="img-actions right-aligned-img" src="{% static 'rechorder/icons/mdi-delete-outline.svg' %}" alt="Deleted songs">
