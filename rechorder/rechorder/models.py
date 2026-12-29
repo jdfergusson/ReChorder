@@ -41,6 +41,8 @@ class Song(models.Model):
     verse_order = models.CharField(max_length=200, null=False, default="")
     created_at = models.DateTimeField(auto_now_add=True)
     created_by = models.ForeignKey('User', null=True, on_delete=models.SET_NULL, related_name='songs_created')
+    # Null for songs that haven't been saved since this field was added
+    last_modified_at = models.DateTimeField(auto_now=True, null=True)
     last_modified_by = models.ForeignKey('User', null=True, on_delete=models.SET_NULL, related_name='songs_last_modified')
     raw = models.TextField()
     ccli_number = models.IntegerField(null=True, default=None)

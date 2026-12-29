@@ -772,12 +772,10 @@ def set_print(request, set_id):
 ##########################################################################################
 
 def tags(request):
-    current_user = get_object_or_404(User, uuid=_get_user_uuid(request))
+    current_user = _get_user(request)
+    if not (current_user and current_user.is_admin):
+        return HttpResponseForbidden('You must be logged in as an admin to manage tags')
 
-    if not current_user.is_admin:
-        return redirect(reverse('user', args=[current_user.id]))
-
-    
     context = {
         'tags': Tag.objects.all().order_by(Lower('name')),
         **_get_base_context(
@@ -962,8 +960,10 @@ def song_update(request, song_id):
 @require_POST
 def song_delete(request, song_id):
     song = get_object_or_404(Song, pk=song_id)
-    song.is_deleted = True
-    song.save()
+    # Saving updates last_modified_at, so don't save again if it's already deleted
+    if not song.is_deleted:
+        song.is_deleted = True
+        song.save()
     # TODO: We might need to worry about the integrity of the sets containing the song
     return JsonResponse({'success': True})
 
@@ -977,7 +977,7 @@ def song_restore(request, song_id):
     song = get_object_or_404(Song, pk=song_id)
     song.is_deleted = False
     song.save()
-    return redirect(reverse('song', args=[song.pk]))
+    return redirect(reverse('songs.deleted'))
 
 
 def song_print(request, song_id):
@@ -1147,6 +1147,19 @@ def songs(request):
     return render(request, 'rechorder/songs.html', context)
 
 
+def songs_deleted(request):
+    current_user = _get_user(request)
+    if not (current_user and current_user.is_admin):
+        return HttpResponseForbidden('You must be logged in as an admin to view deleted songs')
+
+    context = {
+        # Deleted songs can't be edited, so they were last modified when they were deleted
+        'songs': Song.objects.filter(is_deleted=True).order_by('-last_modified_at'),
+        **_get_base_context(request, header_link_songs=reverse('songs'), header_link_back=reverse('songs')),
+    }
+    return render(request, 'rechorder/songs_deleted.html', context)
+
+
 def song(request, song_id):
     song = get_object_or_404(Song, pk=song_id)
 
@@ -1285,8 +1298,12 @@ def user_logout(request):
 
 
 def users(request):
-    current_user = get_object_or_404(User, uuid=_get_user_uuid(request))
+    current_user = _get_user(request)
+    if not current_user:
+        # The login form is on the settings page
+        return redirect(reverse('settings'))
 
+    # The "Edit User" button on the settings page relies on this to get non-admins to their own page
     if not current_user.is_admin:
         return redirect(reverse('user', args=[current_user.id]))
 

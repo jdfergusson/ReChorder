@@ -5,6 +5,7 @@ from . import views
 urlpatterns = [
     re_path(r'^$', views.index, name='index'),
     re_path(r'^song/$', views.songs, name='songs'),
+    re_path(r'^song/deleted$', views.songs_deleted, name='songs.deleted'),
     re_path(r'^song/(?P<song_id>[0-9]+)$', views.song, name='song'),
     re_path(r'^song/(?P<song_id>[0-9]+)/update$', views.song_update, name='song.update'),
     re_path(r'^song/(?P<song_id>[0-9]+)/delete$', views.song_delete, name='song.delete'),

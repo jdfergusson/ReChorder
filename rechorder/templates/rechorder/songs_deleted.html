@@ -1,0 +1,39 @@
+{% extends 'rechorder/_base.html' %}
+
+{% block subtitle %}
+    Deleted songs -
+{% endblock %}
+
+{% block header %}
+    {% include 'rechorder/_header.html' with selected="songs" %}
+{% endblock %}
+
+{% block title %}
+    <h1>Deleted songs</h1>
+{% endblock %}
+
+{% block content %}
+    <ul class="main-content-list">
+        {% for song in songs %}
+            <li>
+                <div class="song-list-song-details">
+                    <span class="list-primary">{{ song.title }}</span><br>
+                    <span class="list-secondary">{{ song.artist|default:"" }}</span><br>
+                    <span class="list-secondary">
+                        {% if song.last_modified_at %}
+                            Deleted {{ song.last_modified_at|date:"j F Y, H:i" }}
+                        {% else %}
+                            Deletion date unknown
+                        {% endif %}
+                    </span>
+                </div>
+                <form action="{% url 'song.restore' song.id %}" method="post">
+                    {% csrf_token %}
+                    <button type="submit">Restore</button>
+                </form>
+            </li>
+        {% empty %}
+            <li>There are no deleted songs</li>
+        {% endfor %}
+    </ul>
+{% endblock %}

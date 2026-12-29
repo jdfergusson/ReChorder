@@ -157,10 +157,7 @@
         <div class="error-box">
             <h2>This song is deleted</h2><br>
             {% if user.is_admin %}
-                <form action="{% url 'song.restore' song.id %}" method="post">
-                    {% csrf_token %}
-                    <button type="submit">Restore song</button>
-                </form>
+                You can restore it from the <a href="{% url 'songs.deleted' %}">deleted songs</a> page
             {% else %}
                 If you need this song, please contact an admin to restore it
             {% endif %}
