@@ -8,6 +8,7 @@ urlpatterns = [
     re_path(r'^song/(?P<song_id>[0-9]+)$', views.song, name='song'),
     re_path(r'^song/(?P<song_id>[0-9]+)/update$', views.song_update, name='song.update'),
     re_path(r'^song/(?P<song_id>[0-9]+)/delete$', views.song_delete, name='song.delete'),
+    re_path(r'^song/(?P<song_id>[0-9]+)/restore$', views.song_restore, name='song.restore'),
     re_path(r'^song/(?P<song_id>[0-9]+)/print$', views.song_print, name='song.print'),
     re_path(r'^song/(?P<song_id>[0-9]+)/xml', views.song_xml, name='song.xml'),
     re_path(r'^song/(?P<song_id>[0-9]+)/verse-order-errors$', views.song_get_verse_order_errors, name='song.verse_order_errors'),
@@ -54,6 +55,7 @@ urlpatterns = [
 
     # These aren't so user facing...
     re_path(r'^upload$', views.upload, name='_upload'),
-    re_path(r'^set/deleteallold$', views.set_delete_all_old, name='set._deleteallold'),
+    # TODO: Disabled for now. The view only accepts POST, so it'll need a button (or a management command) when re-enabled
+    # re_path(r'^set/deleteallold$', views.set_delete_all_old, name='set._deleteallold'),
     re_path(r'^download', views.download, name='_download'),
 ]
