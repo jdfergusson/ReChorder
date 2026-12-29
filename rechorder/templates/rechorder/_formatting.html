@@ -1,0 +1,93 @@
+{# Requires song, item_in_set (if it's in a set), and for _transposer.html to be on the page too #}
+{# Set has_nav_buttons if the page has the previous/next buttons #}
+
+<script type="text/javascript">
+    function saveFormatting() {
+        $.ajax({
+            url: '{% url 'settings.set' %}',
+            type: 'POST',
+            headers: { "X-CSRFToken": '{{ csrf_token }}' },
+            data: {
+                'display_style': $('#chord-display-style .tran-selected').data('style'),
+                'opt_line_breaks': JSON.stringify($('#opt-line-breaks').prop('checked')),
+                'display_full_song_order': JSON.stringify($('#section-disp-ord').prop('checked')),
+                /* These are stored as whether to hide things, but the switches are whether to show them */
+                'hide_section_hr': JSON.stringify(!$('#show-section-hr').prop('checked')),
+                'hide_chord_highlight': JSON.stringify(!$('#show-chord-highlight').prop('checked')),
+                {% if has_nav_buttons %}
+                    'hide_nav_buttons': JSON.stringify(!$('#show-nav-buttons').prop('checked')),
+                {% endif %}
+                'song_id': "{{ song.pk }}",
+                {% if item_in_set %}
+                    'item_in_set_id': "{{ item_in_set.pk }}",
+                {% endif %}
+            },
+            success: function(data) {
+                $('#visual-style').replaceWith(data.visual_style_html);
+                updateSong(data.song_data);
+            },
+        });
+    }
+
+    $(function() {
+        $('#chord-display-style button').click(function() {
+            $('#chord-display-style button').removeClass('tran-selected');
+            $(this).addClass('tran-selected');
+            saveFormatting();
+        });
+        $('#formatting-settings input').change(saveFormatting);
+    });
+</script>
+
+{% include 'rechorder/_font_resizer.html' %}
+
+<div class="centred-div" id="formatting-settings">
+    <h2>Chord display style</h2>
+    <div class="resizer-buttons" id="chord-display-style">
+        <button type="button" title="Letters" data-style="letters"
+                class="text-btn{% if chord_display_style == 'letters' %} tran-selected{% endif %}">F</button>
+        <button type="button" title="Nashville" data-style="nashville"
+                class="text-btn{% if chord_display_style == 'nashville' %} tran-selected{% endif %}">4</button>
+        <button type="button" title="Roman numerals" data-style="roman"
+                class="text-btn roman{% if chord_display_style == 'roman' %} tran-selected{% endif %}">IV</button>
+    </div>
+
+    <h2>Visual style</h2>
+    <p class="left-and-right">
+        <span>Optional line breaks</span>
+        <label class="toggle-switch">
+            <input type="checkbox" id="opt-line-breaks" {% if opt_line_breaks %}checked{% endif %}>
+            <span class="toggle-slider round"></span>
+        </label>
+    </p>
+    <p class="left-and-right">
+        <span>Full song order</span>
+        <label class="toggle-switch">
+            <input type="checkbox" id="section-disp-ord" {% if display_full_song_order %}checked{% endif %}>
+            <span class="toggle-slider round"></span>
+        </label>
+    </p>
+    <p class="left-and-right">
+        <span>Section dividers</span>
+        <label class="toggle-switch">
+            <input type="checkbox" id="show-section-hr" {% if not hide_section_hr %}checked{% endif %}>
+            <span class="toggle-slider round"></span>
+        </label>
+    </p>
+    <p class="left-and-right">
+        <span>Chord highlighting</span>
+        <label class="toggle-switch">
+            <input type="checkbox" id="show-chord-highlight" {% if not hide_chord_highlight %}checked{% endif %}>
+            <span class="toggle-slider round"></span>
+        </label>
+    </p>
+    {% if has_nav_buttons %}
+    <p class="left-and-right">
+        <span>Nav buttons</span>
+        <label class="toggle-switch">
+            <input type="checkbox" id="show-nav-buttons" {% if not hide_nav_buttons %}checked{% endif %}>
+            <span class="toggle-slider round"></span>
+        </label>
+    </p>
+    {% endif %}
+</div>

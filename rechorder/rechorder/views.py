@@ -165,6 +165,15 @@ def _get_hide_nav_buttons(request):
     return hide_nav_buttons
 
 
+def _get_visual_style(request):
+    """ The context for _visual_style.html """
+    return {
+        'hide_section_hr': _get_hide_section_hr(request),
+        'hide_chord_highlight': _get_hide_chord_highlight(request),
+        'hide_nav_buttons': _get_hide_nav_buttons(request),
+    }
+
+
 def _get_base_context(request, **overrides):
     if 'last_visited_song' in request.session:
         songs_link = reverse('song', args=[request.session['last_visited_song']])
@@ -205,9 +214,7 @@ def _get_base_context(request, **overrides):
         **links,
         'user': user,
         'ItemInSetType': ItemInSet.ItemInSetType,
-        'hide_section_hr': _get_hide_section_hr(request),
-        'hide_chord_highlight': _get_hide_chord_highlight(request),
-        'hide_nav_buttons': _get_hide_nav_buttons(request),
+        **_get_visual_style(request),
     }
 
     return context
@@ -333,6 +340,7 @@ def _get_base_song_context_dict(request, song, item_in_set=None):
         'key_details': _get_key_details(request, song, item_in_set=item_in_set),
         'current_set': set,
         'set_is_editable': set_is_editable,
+        'chord_display_style': _get_display_style(request),
         'opt_line_breaks': _get_optional_line_breaks_setting(request),
         'display_full_song_order': _get_display_full_song_order(request),
         'is_verse_order_okay': not bool(song.check_verse_order()),
@@ -342,9 +350,16 @@ def _get_base_song_context_dict(request, song, item_in_set=None):
 
 
 def _get_update_song_data(request, song, item_in_set=None):
+    """ Everything that updateSong() in _transposer.html needs to redraw the song """
+    key_index, capo_fret_number = _get_song_key_index(request, song, item_in_set=item_in_set)
+    song.display_in(key_index, _get_display_style(request))
+
+    context = {'song': song, **_get_base_song_context_dict(request, song, item_in_set=item_in_set)}
+
     return {
-        'song_html': render_to_string('rechorder/_print_song.html', {'song': song}),
-        'key_details': _get_key_details(request, song, item_in_set=item_in_set),
+        'song_html': render_to_string('rechorder/_print_song.html', context),
+        'key_details': context['key_details'],
+        'title_html': render_to_string('rechorder/_song_title.html', context),
         'song_meta': {
             'title': song.title,
             'artist': song.artist,
@@ -1177,28 +1192,7 @@ def song_transpose(request):
     # Save the key information
     _set_transpose_data(request, song_id, transpose_data, item_in_set=item_in_set)
 
-    key_index, capo_fret_number = _get_song_key_index(request, song, item_in_set=item_in_set)
-    display_style = _get_display_style(request)
-    song.display_in(key_index, display_style)
-
-    base_song_context_dict = _get_base_song_context_dict(request, song, item_in_set=item_in_set)
-
-    return JsonResponse({
-        'song_html': render_to_string(
-            'rechorder/_print_song.html',
-            {'song': song, **base_song_context_dict}
-        ),
-        'key_details': _get_key_details(request, song, item_in_set=item_in_set),
-        'title_html': render_to_string(
-            'rechorder/_song_title.html',
-            {'song': song, **base_song_context_dict}
-        ),
-
-        'song_meta': {
-            'title': song.title,
-            'artist': song.artist,
-        },
-    })
+    return JsonResponse(_get_update_song_data(request, song, item_in_set=item_in_set))
 
 
 def songs(request):
@@ -1289,9 +1283,6 @@ def settings(request):
         'selected_shapes': _get_selected_chord_shapes(request),
         'possible_shapes': [{'name': KEYS[i], 'index': i} for i in range(12)],
         'device_name': _get_or_create_device_name(request),
-        'chord_display_style': _get_display_style(request),
-        'opt_line_breaks': _get_optional_line_breaks_setting(request),
-        'display_full_song_order': _get_display_full_song_order(request),
         # Set when someone's been sent here because they need to log in
         'login_required': 'login_required' in request.GET,
         **_get_base_context(request),
@@ -1300,26 +1291,41 @@ def settings(request):
 
 
 def settings_set(request):
-    request.session['selected_chord_shapes'] = \
-        [int(i) for i in json.loads(request.POST.get('permitted_shapes', ''))]
-    request.session['chord_display_style'] = request.POST.get('display_style', 'letters')
-    request.session['device_name'] = request.POST.get('device_name', '["Unnamed Device"]').strip()
-    request.session['opt_line_breaks'] = bool(json.loads(request.POST.get('opt_line_breaks', 'false')))
-    request.session['display_full_song_order'] = bool(json.loads(request.POST.get('display_full_song_order', 'false')))
-    request.session['hide_section_hr'] = bool(json.loads(request.POST.get('hide_section_hr', 'false')))
-    request.session['hide_chord_highlight'] = bool(json.loads(request.POST.get('hide_chord_highlight', 'false')))
-    request.session['hide_nav_buttons'] = bool(json.loads(request.POST.get('hide_nav_buttons', 'false')))
-    request.session.modified = True
+    # The settings are split between the settings page and the formatting tab on songs, so only change the ones we're sent
+    if 'permitted_shapes' in request.POST:
+        request.session['selected_chord_shapes'] = [int(i) for i in json.loads(request.POST['permitted_shapes'])]
+    if 'display_style' in request.POST:
+        request.session['chord_display_style'] = request.POST['display_style']
+    for name in ('opt_line_breaks', 'display_full_song_order',
+                 'hide_section_hr', 'hide_chord_highlight', 'hide_nav_buttons'):
+        if name in request.POST:
+            request.session[name] = bool(json.loads(request.POST[name]))
 
-    # Try to update the user's beam if it exists
-    try:
-        beam = Beam.objects.get(owner=_get_user_uuid(request))
-        beam.beamer_device_name = request.session['device_name']
-        beam.save()
-    except Beam.DoesNotExist:
-        pass
+    if 'device_name' in request.POST:
+        request.session['device_name'] = request.POST['device_name'].strip()
 
-    return JsonResponse({'success': True})
+        # Try to update the user's beam if it exists
+        try:
+            beam = Beam.objects.get(owner=_get_user_uuid(request))
+            beam.beamer_device_name = request.session['device_name']
+            beam.save()
+        except Beam.DoesNotExist:
+            pass
+
+    response = {
+        'success': True,
+        'visual_style_html': render_to_string('rechorder/_visual_style.html', _get_visual_style(request)),
+    }
+
+    # If the user's looking at a song, send it back with the new settings applied
+    if 'song_id' in request.POST:
+        song = get_object_or_404(Song, pk=request.POST['song_id'])
+        item_in_set = None
+        if 'item_in_set_id' in request.POST:
+            item_in_set = get_object_or_404(ItemInSet, pk=request.POST['item_in_set_id'], song=song)
+        response['song_data'] = _get_update_song_data(request, song, item_in_set=item_in_set)
+
+    return JsonResponse(response)
 
 ##########################################################################################
 # Users

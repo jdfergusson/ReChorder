@@ -48,9 +48,9 @@
             $('#btn-toggle-adder').removeClass('img-action-selected');
         }
 
-        if (tab != 'font-resizer') {
-            $('#font-resizer').hide();
-            $('#btn-toggle-font-resizer').removeClass('img-action-selected');
+        if (tab != 'formatting') {
+            $('#formatting').hide();
+            $('#btn-toggle-formatting').removeClass('img-action-selected');
         }
 
         $('#' + tab).toggle();
@@ -67,8 +67,8 @@
         $('#transposer').hide();
         $('#btn-toggle-transposer').click(function() {toggleTab('transposer');});
 
-        $('#font-resizer').hide();
-        $('#btn-toggle-font-resizer').click(function() {toggleTab('font-resizer');});
+        $('#formatting').hide();
+        $('#btn-toggle-formatting').click(function() {toggleTab('formatting');});
 
         $('#btn-song-add-to-set').click(function() {addSongToSet(false);});
         $('#btn-song-add-and-go').click(function() {addSongToSet(true);});
@@ -109,7 +109,7 @@
         </li><li><img class="img-actions"
                     id="btn-toggle-transposer" src="{% static 'rechorder/icons/mdi-music-accidental-natural.svg' %}">
         </li><li>
-            <img class='img-actions' id="btn-toggle-font-resizer" src="{% static 'rechorder/icons/mdi-format-font.svg' %}">
+            <img class='img-actions' id="btn-toggle-formatting" src="{% static 'rechorder/icons/mdi-paintbrush-outline.svg' %}">
         </li>{% if user %}<li>
             <img class='img-actions' id="btn-toggle-editor" src="{% static 'rechorder/icons/mdi-pencil-outline.svg' %}">
         </li>{% endif %}
@@ -155,8 +155,8 @@
     </div>
     {% endif %}
 
-    <div class="tab-container" id="font-resizer" hidden>
-    {% include 'rechorder/_font_resizer.html' %}
+    <div class="tab-container" id="formatting" hidden>
+        {% include 'rechorder/_formatting.html' %}
     </div>
     {% endif %}
 {% endblock %}

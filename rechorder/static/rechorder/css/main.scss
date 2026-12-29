@@ -424,7 +424,7 @@ hr {
 }
 
 /**********************************************************
- * Font resizer
+ * Formatting and font resizer
  *********************************************************/
 
 .resizer-buttons {
@@ -456,14 +456,35 @@ hr {
     padding-right: 0.7em;
 }
 
-#resizer {
+/* Goes in .resizer-buttons, and is the same height as the image buttons */
+.text-btn {
+    padding: 0.2em;
+    line-height: 2em;
+    font-variant: normal;
+}
+
+.text-btn.roman {
+    font-family: 'PlayfairDisplay', serif;
+}
+
+#resizer, #formatting-settings {
     text-align: center;
 
     h2 {
-        padding: $spacing-width 0 $spacing-width/2 0;
+        padding: $spacing-width*2 0 $spacing-width/2 0;
         display: block;
         font-size: x-large;
     }
+}
+
+#formatting-settings .left-and-right {
+    font-size: large;
+    font-variant: small-caps;
+    color: $col-mid-grey;
+}
+
+#formatting-settings .left-and-right + .left-and-right {
+    margin-top: $spacing-width;
 }
 
 #resizer>:first-child {
@@ -566,7 +587,6 @@ $tran-transition-time: 0.5s;
     margin-top: 5px;
     margin-bottom: 5px;
     padding-left: $spacing-width;
-    display: none;
 }
 
 #notes-section-container h2 {
@@ -646,6 +666,19 @@ $tran-transition-time: 0.5s;
     border: 0;
     min-width: 2em;
     min-height: 2em;
+}
+
+/* Submits a form, but should look the same as an image in a link */
+input[type=image].img-btn {
+    background-color: transparent;
+    border-radius: 0;
+    font-size: inherit;
+}
+
+@media (hover:hover) {
+    input[type=image].img-btn:hover {
+        background-color: $col-btn-hover;
+    }
 }
 
 .img-btn img:hover {
@@ -981,6 +1014,13 @@ mark {
 
 .sortable-list li {
     padding-left: 0;
+}
+
+/* The user's own sets, in the list of everyone's */
+.main-content-list li.my-set {
+    border-left: 10px solid $col-highlight;
+    // The bar's 6px thicker than on other sets, so take that off here to keep the text lined up
+    padding-left: calc(1em - 6px);
 }
 
 .text-item-in-set {

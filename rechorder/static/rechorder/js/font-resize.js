@@ -36,12 +36,15 @@ function _fsShowOrHideChords() {
     disabled = JSON.parse(localStorage.getItem('chords-disabled'));
     if (disabled) {
         $('.block-chord').hide()
+        // Sections marked with a ! have nothing to show without their chords
+        $('.song-section.instrumental').hide()
         $('#fs-c-eye-on').hide()
         $('#fs-c-eye-off').show()
     }
     else
     {
         $('.block-chord').show()
+        $('.song-section.instrumental').show()
         $('#fs-c-eye-on').show()
         $('#fs-c-eye-off').hide()
     }
@@ -84,6 +87,7 @@ var _fs_lyrics_opt = {
 function fsGo() {
     _fsRender(_fs_chord_opt, localStorage.getItem(_fs_chord_opt.cookieName) || _fs_chord_opt.sizeDefault);
     _fsRender(_fs_lyrics_opt,  localStorage.getItem(_fs_lyrics_opt.cookieName) || _fs_lyrics_opt.sizeDefault);
+    _fsShowOrHideChords();
 }
 
 $(function() {
@@ -99,5 +103,4 @@ $(function() {
     $(_fs_lyrics_opt.buttonReset).click(function() {_fsReset(_fs_lyrics_opt);});
 
     fsGo();
-    _fsShowOrHideChords();
 });

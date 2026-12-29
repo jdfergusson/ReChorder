@@ -8,6 +8,17 @@ function n2c(n) {
     return key_names[n % 12];
 }
 
+/* Runs for every failed AJAX call, e.g. if the user has logged out in another tab. We stay on the page so that
+   they don't lose anything they've typed. */
+$(document).ajaxError(function(event, response) {
+    if (response.status == 401) {
+        alert("You need to be logged in to do that. Log in on the settings page in another tab, then try again.");
+    }
+    else if (response.status == 403) {
+        alert("You don't have permission to do that.");
+    }
+});
+
 function processKeyPress(e) {
     e = e || window.event;
 

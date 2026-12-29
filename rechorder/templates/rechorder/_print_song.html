@@ -9,6 +9,7 @@
 {% else %}
     {% if display_full_song_order %}
         {% for section in song.expanded_sections %}
+            <div class="song-section{% if not section.is_lyrical %} instrumental{% endif %}">
             <h3 class="section-title">{{ section.title }}</h3>
             {% for subsection in section.subsections %}
                 {% for long_line in subsection %}
@@ -29,9 +30,11 @@
                 {% endfor %}
             {% endfor %}
             <hr class="song-section-hr">
+            </div>
         {% endfor %}
     {% else %}
         {% for section in song.sections %}
+            <div class="song-section{% if not section.is_lyrical %} instrumental{% endif %}">
             <h3 class="section-title">{{ section.title }}</h3>
             {% for subsection in section.subsections %}
                 {% for long_line in subsection %}
@@ -52,6 +55,7 @@
                 {% endfor %}
             {% endfor %}
             <hr class="song-section-hr">
+            </div>
         {% endfor %}
     {% endif %}
     {% if song.ccli_number %}

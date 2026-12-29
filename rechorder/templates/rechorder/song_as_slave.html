@@ -32,9 +32,9 @@
             $('#btn-toggle-transposer').removeClass('img-action-selected');
         }
 
-        if (tab != 'font-resizer') {
-            $('#font-resizer').hide();
-            $('#btn-toggle-font-resizer').removeClass('img-action-selected');
+        if (tab != 'formatting') {
+            $('#formatting').hide();
+            $('#btn-toggle-formatting').removeClass('img-action-selected');
         }
 
         $('#' + tab).toggle();
@@ -45,8 +45,8 @@
         $('#transposer').hide();
         $('#btn-toggle-transposer').click(function() {toggleTab('transposer');});
 
-        $('#font-resizer').hide();
-        $('#btn-toggle-font-resizer').click(function() {toggleTab('font-resizer');});
+        $('#formatting').hide();
+        $('#btn-toggle-formatting').click(function() {toggleTab('formatting');});
     });
 {% endblock %}
 
@@ -79,15 +79,15 @@
         <li><img class="img-actions"
                     id="btn-toggle-transposer" src="{% static 'rechorder/icons/mdi-music-accidental-natural.svg' %}">
         </li><li>
-            <img class='img-actions' id="btn-toggle-font-resizer" src="{% static 'rechorder/icons/mdi-format-font.svg' %}">
+            <img class='img-actions' id="btn-toggle-formatting" src="{% static 'rechorder/icons/mdi-paintbrush-outline.svg' %}">
         </li>
     </ul>
 
     <div class="tab-container" id="transposer">
-        {% include 'rechorder/_transposer.html' with sk_editable='false' set_id=beam.set.pk %}
+        {% include 'rechorder/_transposer.html' with sk_editable='false' set_id=item_in_set.set.pk %}
     </div>
-    <div class="tab-container" id="font-resizer">
-        {% include 'rechorder/_font_resizer.html' %}
+    <div class="tab-container" id="formatting">
+        {% include 'rechorder/_formatting.html' %}
     </div>
 {% elif item_in_set.item_type == ItemInSetType.TEXT %}
     <h1>{{ item_in_set.title }}</h1>

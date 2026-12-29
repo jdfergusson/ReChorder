@@ -1,7 +1,7 @@
 from django.test import Client, TestCase
 from django.urls import reverse
 
-from rechorder.models import ItemInSet, Set, Song, Tag, User
+from rechorder.models import Beam, ItemInSet, Set, Song, Tag, User
 from rechorder.urls import urlpatterns
 
 # Every URL must be in exactly one of these lists. If you've added a URL and test_all_urls_are_listed is failing,
@@ -194,6 +194,58 @@ class PermissionTests(TestCase):
 
         # Everyone can still read the notes
         self.assertContains(self.client_for().get(song_in_set), 'Line 1<br>Line 2')
+
+
+class SettingsTests(TestCase):
+    def setUp(self):
+        self.song = Song.objects.create(title='Song', artist='Artist', original_key=3, verse_order='v1',
+                                        raw='{v1}\n[C]Hi')
+        this_set = Set.objects.create(owner='me', name='Set')
+        self.item = ItemInSet.objects.create(
+            set=this_set, song=self.song, index_in_set=0, sounding_key_index=5,
+            item_type=ItemInSet.ItemInSetType.SONG)
+        self.song_in_set_url = reverse('set.song', args=[this_set.pk, 0])
+
+    def set(self, **data):
+        response = self.client.post(reverse('settings.set'), data)
+        self.assertEqual(response.status_code, 200)
+        return response.json()
+
+    def test_pages_do_not_reset_each_others_settings(self):
+        self.set(display_style='roman', opt_line_breaks='true', hide_nav_buttons='true')
+        self.set(permitted_shapes='{"1": "on"}', device_name='Phone')
+        self.set(hide_nav_buttons='false')
+
+        session = self.client.session
+        self.assertEqual(session['chord_display_style'], 'roman')
+        self.assertTrue(session['opt_line_breaks'])
+        self.assertFalse(session['hide_nav_buttons'])
+        self.assertEqual(session['selected_chord_shapes'], [1])
+        self.assertEqual(session['device_name'], 'Phone')
+
+    def test_song_is_sent_back_with_new_settings(self):
+        data = self.set(display_style='roman', hide_section_hr='true', song_id=self.song.pk)
+        self.assertIn('block-chord roman', data['song_data']['song_html'])
+        self.assertIn('hr.song-section-hr', data['visual_style_html'])
+        self.assertEqual(data['song_data']['key_details']['key_index'], 3)
+
+        # In a set, it has to stay in the set's key
+        data = self.set(song_id=self.song.pk, item_in_set_id=self.item.pk)
+        self.assertEqual(data['song_data']['key_details']['key_index'], 5)
+
+        self.assertNotIn('song_data', self.set(display_style='letters'))
+
+    def test_formatting_tab(self):
+        beam = Beam.objects.create(owner='them', current_item=self.item)
+        for page in (reverse('song', args=[self.song.pk]), self.song_in_set_url, reverse('slave_to', args=[beam.pk])):
+            with self.subTest(page=page):
+                response = self.client.get(page)
+                self.assertContains(response, 'id="formatting-settings"')
+                # If the switch isn't there, the setting mustn't be sent either, or it'd be overwritten
+                has_nav_buttons = page == self.song_in_set_url
+                for text in ('id="show-nav-buttons"', "'hide_nav_buttons':"):
+                    self.assertEqual(text in response.content.decode(), has_nav_buttons)
+        self.assertNotContains(self.client.get(reverse('settings')), 'id="chord-display-style"')
 
 
 class SetListTests(TestCase):
