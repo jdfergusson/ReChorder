@@ -11,6 +11,7 @@
                 'display_style': $('#chord-display-style .tran-selected').data('style'),
                 'opt_line_breaks': JSON.stringify($('#opt-line-breaks').prop('checked')),
                 'display_full_song_order': JSON.stringify($('#section-disp-ord').prop('checked')),
+                'distinguish_choruses': JSON.stringify($('#distinguish-choruses').prop('checked')),
                 /* These are stored as whether to hide things, but the switches are whether to show them */
                 'hide_section_hr': JSON.stringify(!$('#show-section-hr').prop('checked')),
                 'hide_chord_highlight': JSON.stringify(!$('#show-chord-highlight').prop('checked')),
@@ -52,6 +53,8 @@
                 class="text-btn roman{% if chord_display_style == 'roman' %} tran-selected{% endif %}">IV</button>
     </div>
 
+    {% include 'rechorder/_columns.html' with storage_name='song-columns' %}
+
     <h2>Visual style</h2>
     <p class="left-and-right">
         <span>Optional line breaks</span>
@@ -78,6 +81,13 @@
         <span>Chord highlighting</span>
         <label class="toggle-switch">
             <input type="checkbox" id="show-chord-highlight" {% if not hide_chord_highlight %}checked{% endif %}>
+            <span class="toggle-slider round"></span>
+        </label>
+    </p>
+    <p class="left-and-right">
+        <span>Distinguish choruses</span>
+        <label class="toggle-switch">
+            <input type="checkbox" id="distinguish-choruses" {% if distinguish_choruses %}checked{% endif %}>
             <span class="toggle-slider round"></span>
         </label>
     </p>

@@ -165,12 +165,18 @@ def _get_hide_nav_buttons(request):
     return hide_nav_buttons
 
 
+def _get_distinguish_choruses(request):
+    distinguish_choruses = request.session['distinguish_choruses'] = bool(request.session.get('distinguish_choruses', False))
+    return distinguish_choruses
+
+
 def _get_visual_style(request):
     """ The context for _visual_style.html """
     return {
         'hide_section_hr': _get_hide_section_hr(request),
         'hide_chord_highlight': _get_hide_chord_highlight(request),
         'hide_nav_buttons': _get_hide_nav_buttons(request),
+        'distinguish_choruses': _get_distinguish_choruses(request),
     }
 
 
@@ -1296,7 +1302,7 @@ def settings_set(request):
         request.session['selected_chord_shapes'] = [int(i) for i in json.loads(request.POST['permitted_shapes'])]
     if 'display_style' in request.POST:
         request.session['chord_display_style'] = request.POST['display_style']
-    for name in ('opt_line_breaks', 'display_full_song_order',
+    for name in ('opt_line_breaks', 'display_full_song_order', 'distinguish_choruses',
                  'hide_section_hr', 'hide_chord_highlight', 'hide_nav_buttons'):
         if name in request.POST:
             request.session[name] = bool(json.loads(request.POST[name]))

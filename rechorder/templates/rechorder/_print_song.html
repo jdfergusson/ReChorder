@@ -1,6 +1,7 @@
 {% load rechorder_tags %}
 {% load i18n %}
 
+{# Text without a section heading has the code for a chorus but no title, so it isn't marked as one #}
 {% if not is_verse_order_okay  %}
     <div class="error-box">
         <h2>Errors in verse order</h2><br>
@@ -9,7 +10,8 @@
 {% else %}
     {% if display_full_song_order %}
         {% for section in song.expanded_sections %}
-            <div class="song-section{% if not section.is_lyrical %} instrumental{% endif %}">
+            <div class="song-section{% if not section.is_lyrical %} instrumental{% endif %}{% if section.title and section.code == 'c' %} chorus{% endif %}">
+            <div class="section-content">
             <h3 class="section-title">{{ section.title }}</h3>
             {% for subsection in section.subsections %}
                 {% for long_line in subsection %}
@@ -29,12 +31,14 @@
                     </div>
                 {% endfor %}
             {% endfor %}
+            </div>
             <hr class="song-section-hr">
             </div>
         {% endfor %}
     {% else %}
         {% for section in song.sections %}
-            <div class="song-section{% if not section.is_lyrical %} instrumental{% endif %}">
+            <div class="song-section{% if not section.is_lyrical %} instrumental{% endif %}{% if section.title and section.code == 'c' %} chorus{% endif %}">
+            <div class="section-content">
             <h3 class="section-title">{{ section.title }}</h3>
             {% for subsection in section.subsections %}
                 {% for long_line in subsection %}
@@ -54,6 +58,7 @@
                     </div>
                 {% endfor %}
             {% endfor %}
+            </div>
             <hr class="song-section-hr">
             </div>
         {% endfor %}

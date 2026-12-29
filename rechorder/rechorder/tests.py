@@ -1,3 +1,4 @@
+from django.template.loader import render_to_string
 from django.test import Client, TestCase
 from django.urls import reverse
 
@@ -234,6 +235,22 @@ class SettingsTests(TestCase):
         self.assertEqual(data['song_data']['key_details']['key_index'], 5)
 
         self.assertNotIn('song_data', self.set(display_style='letters'))
+
+    def test_distinguish_choruses(self):
+        rule = '.song-section.chorus'
+        self.assertNotIn(rule, self.set(distinguish_choruses='false')['visual_style_html'])
+        self.assertIn(rule, self.set(distinguish_choruses='true')['visual_style_html'])
+
+        # Text without a heading isn't a chorus, even though it's given the same code
+        for raw, order, count in (('{v1}\n[C]Hi\n\n{c1}\n[C]Ho', 'v1 c1 v1 c1', 1), ('[C]Hi', '', 0)):
+            with self.subTest(raw=raw):
+                song = Song.objects.create(title='Song', original_key=3, verse_order=order, raw=raw)
+                html = render_to_string('rechorder/_print_song.html', {'song': song, 'is_verse_order_okay': True})
+                self.assertEqual(html.count('song-section chorus'), count)
+                if count:
+                    html = render_to_string('rechorder/_print_song.html', {
+                        'song': song, 'is_verse_order_okay': True, 'display_full_song_order': True})
+                    self.assertEqual(html.count('song-section chorus'), 2)
 
     def test_formatting_tab(self):
         beam = Beam.objects.create(owner='them', current_item=self.item)

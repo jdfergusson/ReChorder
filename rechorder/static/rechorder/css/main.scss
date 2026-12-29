@@ -458,9 +458,19 @@ hr {
 
 /* Goes in .resizer-buttons, and is the same height as the image buttons */
 .text-btn {
-    padding: 0.2em;
-    line-height: 2em;
+    padding: 0.15em;
+    font-size: x-large;
+    line-height: 1.5em;
     font-variant: normal;
+}
+
+/* The number between the - and + buttons. Sized like the buttons, but paler as it can't be pressed */
+.spinner-value {
+    width: 100%;
+    margin: 0 2px;
+    border: 2px solid transparent;
+    color: $col-mid-grey;
+    background-color: $col-base-light;
 }
 
 .text-btn.roman {
@@ -863,6 +873,24 @@ mark {
 
 .block-lyric {
     padding-top: 0.3em;
+    /* Keep every space, but still wrap if a block's wider than the screen or column */
+    white-space: break-spaces;
+}
+
+/* columns.js sets the number of columns. This is a span on some pages, which can't have columns. */
+.song-columns {
+    display: block;
+    column-gap: 2em;
+}
+
+/* columns.js adds this when there's more than one column, to give them more room */
+#div-content.full-width {
+    max-width: none;
+}
+
+/* Only split a section across columns if it's too long for one */
+.song-section {
+    break-inside: avoid;
 }
 
 .text-item-title {

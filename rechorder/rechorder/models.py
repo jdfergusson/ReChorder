@@ -274,7 +274,8 @@ class Song(models.Model):
                 lyric = block
             if not lyric.strip() and not chord.strip():
                 continue
-            lyric = lyric.replace(' ', '&nbsp;').replace('\n','')
+            # The spaces matter, as they keep the chords apart. The CSS for .block-lyric stops them being collapsed.
+            lyric = lyric.replace('\n', '')
             blocks.append({'chord': Chord(chord, self, self._display_style), 'lyric': lyric})
         return blocks
 
