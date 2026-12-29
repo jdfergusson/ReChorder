@@ -79,6 +79,11 @@ selected_tags = [];
                     window.location = data.new_song_url;
                 }
             },
+            error: function() {
+                /* Let the user try again, e.g. after logging back in */
+                $('#btn-create').html('Create');
+                $('#btn-create').prop('disabled', false);
+            },
         });
     }
 

@@ -74,11 +74,6 @@
         $('#btn-song-add-and-go').click(function() {addSongToSet(true);});
         $('#add-actions-success').hide();
 
-        {% if current_set %}
-            $('#btn-goto-copy-set').click(function() {window.location = "{% url 'set.duplicate' current_set.pk %}";});
-        {% endif %}
-
-        $('#btn-goto-create-new-set').click(function() {window.location = "{% url 'set.new' %}";});
         $('#btn-goto-choose-set').click(function() {window.location = "{% url 'sets' %}";});
 
         document.onkeydown = processKeyPress;
@@ -115,12 +110,17 @@
                     id="btn-toggle-transposer" src="{% static 'rechorder/icons/mdi-music-accidental-natural.svg' %}">
         </li><li>
             <img class='img-actions' id="btn-toggle-font-resizer" src="{% static 'rechorder/icons/mdi-format-font.svg' %}">
-        </li><li>
+        </li>{% if user %}<li>
             <img class='img-actions' id="btn-toggle-editor" src="{% static 'rechorder/icons/mdi-pencil-outline.svg' %}">
-        </li>
+        </li>{% endif %}
     </ul>
 
     <div class="tab-container" id="adder" hidden>
+        <div class="centred-div">
+            {% include 'rechorder/_login_hint.html' with action="add this song to a set" %}
+        </div>
+
+        {% if user %}
         <div class="centred-div">
             {% if set_is_editable %}
                 <button id="btn-song-add-to-set">Add to set list "{{ current_set.name }}"</button>
@@ -128,23 +128,32 @@
             {% else %}
                 {% if current_set.pk is not None %}
                     You cannot edit the current set "{{ current_set.name }}".
-                    <button id="btn-goto-copy-set">Copy this set</button>
+                    <button type="submit" form="form-copy-set">Copy this set</button>
                 {% else %}
                     You don't have a set open.
                 {% endif %}
             {% endif %}
-            <button id="btn-goto-create-new-set">Create new set</button>
+            <button type="submit" form="form-new-set">Create new set</button>
             <button id="btn-goto-choose-set">Choose different set</button>
         </div>
+
+        {# These are out here, rather than around their buttons, to keep the buttons on the same line #}
+        <form id="form-new-set" action="{% url 'set.new' %}" method="post">{% csrf_token %}</form>
+        {% if current_set %}
+            <form id="form-copy-set" action="{% url 'set.duplicate' current_set.pk %}" method="post">{% csrf_token %}</form>
+        {% endif %}
+        {% endif %}
     </div>
 
     <div class="tab-container" id="transposer" hidden>
         {% include 'rechorder/_transposer.html' with sk_editable='true' %}
     </div>
 
+    {% if user %}
     <div class="tab-container" id="editor" hidden>
         {% include 'rechorder/_song_edit.html' %}
     </div>
+    {% endif %}
 
     <div class="tab-container" id="font-resizer" hidden>
     {% include 'rechorder/_font_resizer.html' %}

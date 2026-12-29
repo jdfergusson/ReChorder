@@ -6,6 +6,7 @@ from django.http import (
     JsonResponse,
 )
 from django.urls import reverse
+from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.core import serializers
 from django.shortcuts import (
@@ -16,10 +17,12 @@ from django.shortcuts import (
 from django.template.loader import render_to_string
 from django.utils.text import slugify
 from django.views.decorators.http import require_POST
+from django.db.models import Q
 from django.db.utils import IntegrityError
 from django.db.models.functions import Lower
 
 from copy import deepcopy
+from functools import wraps
 
 import datetime
 import json
@@ -81,6 +84,47 @@ def _get_user(request):
         return User.objects.get(uuid=request.session.get('user_uuid'))
     except User.DoesNotExist:
         return None
+
+
+def _user_required(view):
+    """
+    Decorator for views that only logged-in users can use. Any view that changes songs or sets needs this.
+    """
+    @wraps(view)
+    def wrapper(request, *args, **kwargs):
+        if _get_user(request) is None:
+            # jQuery sets this header. common.js tells the user to log in when it gets a 401
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return HttpResponse('You must be logged in to do this', status=401)
+            # The login form is on the settings page
+            return redirect('{}?login_required=1'.format(reverse('settings')))
+        return view(request, *args, **kwargs)
+    return wrapper
+
+
+def _admin_required(view):
+    """
+    Decorator for views that only admins can use.
+    """
+    @wraps(view)
+    def wrapper(request, *args, **kwargs):
+        user = _get_user(request)
+        if user is None or not user.is_admin:
+            return HttpResponseForbidden('You must be logged in as an admin to do this')
+        return view(request, *args, **kwargs)
+    return wrapper
+
+
+def _can_edit_set(request, this_set):
+    # Guests can still have sets from before logging in was required, but they're now read-only
+    user = _get_user(request)
+    return user is not None and this_set.can_user_edit(user.uuid)
+
+
+def _check_can_edit_set(request, this_set):
+    if not _can_edit_set(request, this_set):
+        # Django turns this into a 403 response
+        raise PermissionDenied
 
 
 def _get_or_create_device_name(request):
@@ -272,7 +316,7 @@ def _get_base_song_context_dict(request, song, item_in_set=None):
         try:
             set = Set.objects.get(pk=current_set_id)
 
-            set_is_editable = set.can_user_edit(_get_user_uuid(request))
+            set_is_editable = _can_edit_set(request, set)
         except Set.DoesNotExist:
             pass
 
@@ -368,53 +412,53 @@ def index(request):
 ##########################################################################################
 
 
-def sets_mine(request):
-    # If we're here we don't have a current set
-    _clear_current_set(request)
-
-    # Find all sets we have permission to see
-    sets_queryset = Set.objects.filter(owner=_get_user_uuid(request))
-
-    paginator = Paginator(sets_queryset.order_by('-created_at'), 20)
-    page_num = request.GET.get('page', 1)
-    _sets = paginator.get_page(page_num)
-
-    return render(request, 'rechorder/sets_mine.html', {
-        'sets': _sets,
-        **_get_base_context(
-            request,
-            header_link_back=reverse('sets')),
-    })
-
-
-def sets_others(request):
-    # If we're here we don't have a current set
-    _clear_current_set(request)
-
-    # Find all sets we have permission to see
-    sets_queryset = \
-        Set.objects.filter(is_public=True).exclude(owner=_get_user_uuid(request))
-
-    paginator = Paginator(sets_queryset.order_by('-created_at'), 20)
-    page_num = request.GET.get('page', 1)
-    _sets = paginator.get_page(page_num)
-
-    return render(request, 'rechorder/sets_others.html', {
-        'sets': _sets,
-        **_get_base_context(
-            request,
-            header_link_back=reverse('sets')),
-    })
-
-
 def sets(request):
-    _clear_current_set(request)
+    user = _get_user(request)
+    user_uuid = _get_user_uuid(request)
+    shared_set_ids = list(Set.objects.filter(collaborators=user).values_list('pk', flat=True)) if user else []
+    is_mine = Q(owner=user_uuid)
+    is_shared = Q(pk__in=shared_set_ids)
 
-    return render(request, 'rechorder/sets_choose_view.html', {
+    # Remember the filters, so that they're still there when coming back from a set or changing page
+    if 'mine' in request.GET:
+        request.session['filter_my_sets'] = request.GET['mine'] == '1'
+    if 'shared' in request.GET:
+        request.session['filter_shared_sets'] = request.GET['shared'] == '1'
+
+    # Guests can't make sets, so the filters are no use to them unless they have some from before that was the case
+    can_filter = user is not None or Set.objects.filter(is_mine).exists()
+    filter_mine = can_filter and request.session.get('filter_my_sets', False)
+    filter_shared = user is not None and request.session.get('filter_shared_sets', False)
+
+    if filter_mine and filter_shared:
+        sets_queryset = Set.objects.filter(is_mine | is_shared)
+    elif filter_mine:
+        sets_queryset = Set.objects.filter(is_mine)
+    elif filter_shared:
+        sets_queryset = Set.objects.filter(is_shared)
+    else:
+        # Find all sets we have permission to see
+        sets_queryset = Set.objects.filter(is_mine | is_shared | Q(is_public=True))
+
+    paginator = Paginator(sets_queryset.order_by('-created_at'), 20)
+    page_num = request.GET.get('page', 1)
+    _sets = paginator.get_page(page_num)
+
+    return render(request, 'rechorder/sets.html', {
+        'sets': _sets,
+        'user_uuid': user_uuid,
+        'shared_set_ids': shared_set_ids,
+        'can_filter': can_filter,
+        'filter_mine': filter_mine,
+        'filter_shared': filter_shared,
+        # Keep the tab open if a filter's on, or one's just been turned off
+        'show_filters': filter_mine or filter_shared or 'mine' in request.GET or 'shared' in request.GET,
         **_get_base_context(request),
     })
 
 
+@require_POST
+@_user_required
 def set_new(request):
     new_set = Set(owner=_get_user_uuid(request))
     new_set.save()
@@ -423,6 +467,8 @@ def set_new(request):
     return redirect(reverse('set', args=[new_set.pk]))
 
 
+@require_POST
+@_user_required
 def set_duplicate(request, set_id):
     new_set = get_object_or_404(Set, pk=set_id)
     new_set.pk = None
@@ -441,17 +487,23 @@ def set_duplicate(request, set_id):
     return redirect(reverse('set', args=[new_set.pk]))
 
 
+@require_POST
+@_user_required
 def set_delete_item_by_index(request):
     item_id = int(request.POST.get('item_id'))
     item = get_object_or_404(ItemInSet, pk=item_id)
     this_set = item.set
+    _check_can_edit_set(request, this_set)
     item.delete()
     _fix_set_indices(this_set)
     return JsonResponse({'success': True})
 
 
+@require_POST
+@_user_required
 def set_remove_song(request, set_id):
     this_set = get_object_or_404(Set, pk=set_id)
+    _check_can_edit_set(request, this_set)
     song_id = int(request.POST.get('song_id'))
     song = get_object_or_404(Song, pk=song_id)
     ItemInSet.objects.filter(song=song, set=this_set).delete()
@@ -459,10 +511,13 @@ def set_remove_song(request, set_id):
     return JsonResponse({'success': True})
 
 
+@require_POST
+@_user_required
 def set_add_song(request, set_id):
-    song = Song.objects.get(pk=int(request.POST.get('song_id')))
-
     this_set = get_object_or_404(Set, pk=set_id)
+    _check_can_edit_set(request, this_set)
+
+    song = Song.objects.get(pk=int(request.POST.get('song_id')))
 
     # Get sounding key from current settings
     sounding_key_index = _get_sounding_key_index(request, song)
@@ -513,7 +568,6 @@ def view_set(request, set_id):
 
     # Check permissions etc.
     am_i_owner = this_set.owner == user_uuid
-    am_i_collaborator = this_set.collaborators.filter(uuid=user_uuid).exists()
     is_viewable = this_set.is_public | am_i_owner
 
     # Make this the current set
@@ -532,17 +586,20 @@ def view_set(request, set_id):
         'set_items': set_items,
         'set': this_set,
         'keys': KEYS,
-        'can_edit': am_i_owner or am_i_collaborator,
+        'can_edit': _can_edit_set(request, this_set),
         'am_i_owner': am_i_owner,
         'is_viewable': is_viewable,
         'users': User.objects.exclude(uuid=user_uuid),
         **_get_base_context(
             request,
-            header_link_back=reverse('sets_mine') if am_i_owner else reverse('sets_others')),
+            header_link_back=reverse('sets'),
+            # This would normally link to the current set, but we're already there
+            header_link_set=reverse('sets')),
     })
 
 
 @require_POST
+@_user_required
 def set_delete(request, set_id):
     this_set = get_object_or_404(Set, pk=set_id)
     # Check we are the owner
@@ -554,8 +611,11 @@ def set_delete(request, set_id):
     return JsonResponse({'success': True})
 
 
+@require_POST
+@_user_required
 def set_update_order(request, set_id):
     this_set = get_object_or_404(Set, pk=set_id)
+    _check_can_edit_set(request, this_set)
     new_order = json.loads(request.POST.get('new_order'))
     items = [get_object_or_404(ItemInSet, pk=pk) for pk in new_order]
 
@@ -569,8 +629,11 @@ def set_update_order(request, set_id):
     return JsonResponse({'success': True})
 
 
+@require_POST
+@_user_required
 def set_rename(request, set_id):
     this_set = get_object_or_404(Set, pk=set_id)
+    _check_can_edit_set(request, this_set)
     this_set.name = request.POST.get('name')[:200]
     this_set.is_public = request.POST.get('is_public') == "true"
     this_set.is_protected = request.POST.get('is_protected') == "true"
@@ -580,6 +643,7 @@ def set_rename(request, set_id):
 
 # Currently disabled: the URL is commented out in urls.py
 @require_POST
+@_admin_required
 def set_delete_all_old(request):
     # Deletes all unprotected sets older than 1 month
     one_month_ago = datetime.datetime.now() - datetime.timedelta(days=31)
@@ -587,15 +651,21 @@ def set_delete_all_old(request):
     return redirect(reverse('sets'))
 
 
+@require_POST
+@_user_required
 def set_song_update_notes(request, item_in_set_id):
     item_in_set = get_object_or_404(ItemInSet, pk=item_in_set_id)
+    _check_can_edit_set(request, item_in_set.set)
     item_in_set.notes = request.POST.get('notes')
     item_in_set.save()
     return JsonResponse({'success': True})
 
 
+@require_POST
+@_user_required
 def set_add_text_item(request, set_id):
     this_set = get_object_or_404(Set, pk=set_id)
+    _check_can_edit_set(request, this_set)
     # Insert onto set, so make sure set indices are in order first
     _fix_set_indices(this_set)
     new_text_item = ItemInSet(
@@ -621,6 +691,8 @@ def set_add_text_item(request, set_id):
     })
 
 
+@require_POST
+@_user_required
 def set_add_collaborator(request, set_id):
     this_set = get_object_or_404(Set, pk=set_id)
     # Check we are the owner
@@ -633,21 +705,25 @@ def set_add_collaborator(request, set_id):
     return JsonResponse({'success': True})
 
 
+@require_POST
+@_user_required
 def set_remove_collaborator(request, set_id):
     this_set = get_object_or_404(Set, pk=set_id)
     # Check we are the owner
     if _get_user_uuid(request) != this_set.owner:
         return HttpResponseForbidden()
     
-    print(request.POST)
     collaborator_name = request.POST['collaborator_name']
     collaborator = get_object_or_404(User, name=collaborator_name)
     this_set.collaborators.remove(collaborator)
     return JsonResponse({'success': True})
 
 
+@require_POST
+@_user_required
 def item_set_key(request, item_in_set_id):
     item_in_set = get_object_or_404(ItemInSet, pk=item_in_set_id)
+    _check_can_edit_set(request, item_in_set.set)
     new_key_index = request.POST.get('sounding_key_index')
     if new_key_index is None:
         # Will cause a 500 error to be returned to the client
@@ -657,8 +733,11 @@ def item_set_key(request, item_in_set_id):
     return JsonResponse({'success': True})
 
 
+@require_POST
+@_user_required
 def item_set_title(request, item_in_set_id):
     item_in_set = get_object_or_404(ItemInSet, pk=item_in_set_id)
+    _check_can_edit_set(request, item_in_set.set)
     new_title = request.POST['new_title']
     item_in_set.title = new_title
     item_in_set.save()
@@ -702,7 +781,7 @@ def set_show_song(request, set_id, song_index):
             'item_in_set': set_item,
             'set_length': set_length,
             'max_index': set_length - 1,
-            'am_i_owner': this_set.owner == _get_user_uuid(request),
+            'can_edit': _can_edit_set(request, this_set),
 
             **_get_base_song_context_dict(request, song, item_in_set=set_item),
             **_get_base_context(
@@ -720,7 +799,7 @@ def set_show_song(request, set_id, song_index):
             'item_in_set': set_item,
             'set_length': set_length,
             'max_index': set_length - 1,
-            'am_i_owner': this_set.owner == _get_user_uuid(request),
+            'can_edit': _can_edit_set(request, this_set),
             **_get_base_context(
                 request,
                 header_link_back=reverse('set', args=[this_set.pk]),
@@ -771,11 +850,8 @@ def set_print(request, set_id):
 # Tags
 ##########################################################################################
 
+@_admin_required
 def tags(request):
-    current_user = _get_user(request)
-    if not (current_user and current_user.is_admin):
-        return HttpResponseForbidden('You must be logged in as an admin to manage tags')
-
     context = {
         'tags': Tag.objects.all().order_by(Lower('name')),
         **_get_base_context(
@@ -786,6 +862,8 @@ def tags(request):
     return render(request, 'rechorder/tags.html', context)
 
 
+@require_POST
+@_admin_required
 def create_tag(request):
     tag_name = request.POST.get('tag_name', "")
     if len(tag_name) < 0:
@@ -802,6 +880,8 @@ def create_tag(request):
     return JsonResponse({'success': True})
 
 
+@require_POST
+@_admin_required
 def delete_tag(request):
     tag = get_object_or_404(Tag, id=request.POST.get('tag_id'))
     tag.delete()
@@ -915,6 +995,8 @@ def slave_get_update_token(request, beam_id):
 ##########################################################################################
 
 
+@require_POST
+@_user_required
 def song_update(request, song_id):
     song = get_object_or_404(Song, pk=song_id)
 
@@ -941,6 +1023,7 @@ def song_update(request, song_id):
         song.key_notes = key_notes
         song.verse_order = verse_order
         song.raw = content
+        song.last_modified_by = _get_user(request)
 
         song.tags.clear()
         for tag_id in tags:
@@ -958,24 +1041,24 @@ def song_update(request, song_id):
 
 
 @require_POST
+@_user_required
 def song_delete(request, song_id):
     song = get_object_or_404(Song, pk=song_id)
     # Saving updates last_modified_at, so don't save again if it's already deleted
     if not song.is_deleted:
         song.is_deleted = True
+        song.last_modified_by = _get_user(request)
         song.save()
     # TODO: We might need to worry about the integrity of the sets containing the song
     return JsonResponse({'success': True})
 
 
 @require_POST
+@_admin_required
 def song_restore(request, song_id):
-    current_user = _get_user(request)
-    if not (current_user and current_user.is_admin):
-        return HttpResponseForbidden()
-
     song = get_object_or_404(Song, pk=song_id)
     song.is_deleted = False
+    song.last_modified_by = _get_user(request)
     song.save()
     return redirect(reverse('songs.deleted'))
 
@@ -1011,9 +1094,13 @@ def song_xml(request, song_id):
     return HttpResponse(_song.to_xml(), content_type='text/xml')
 
 
+@_user_required
 def song_create(request):
     if request.method == 'POST':
+        current_user = _get_user(request)
         song = Song(
+            created_by=current_user,
+            last_modified_by=current_user,
             title=request.POST.get('title'),
             artist=request.POST.get('artist'),
             ccli_number=request.POST.get('ccli_number') or None,
@@ -1117,11 +1204,11 @@ def song_transpose(request):
 def songs(request):
     _songs = Song.objects.filter(is_deleted=False).order_by('title')
 
-    # In this case, the current set is only wanted if it's owned by the current user.
+    # In this case, the current set is only wanted if the current user can edit it.
     song_ids_in_set = []
     try:
         this_set = Set.objects.get(pk=_get_current_set_id(request)) 
-        if this_set.can_user_edit(_get_user_uuid(request)):
+        if _can_edit_set(request, this_set):
             items_in_set = ItemInSet.objects.filter(set=this_set, item_type=ItemInSet.ItemInSetType.SONG)
             song_ids_in_set = [i.song.pk for i in items_in_set]
             current_set_id = this_set.pk
@@ -1147,11 +1234,8 @@ def songs(request):
     return render(request, 'rechorder/songs.html', context)
 
 
+@_admin_required
 def songs_deleted(request):
-    current_user = _get_user(request)
-    if not (current_user and current_user.is_admin):
-        return HttpResponseForbidden('You must be logged in as an admin to view deleted songs')
-
     context = {
         # Deleted songs can't be edited, so they were last modified when they were deleted
         'songs': Song.objects.filter(is_deleted=True).order_by('-last_modified_at'),
@@ -1208,6 +1292,8 @@ def settings(request):
         'chord_display_style': _get_display_style(request),
         'opt_line_breaks': _get_optional_line_breaks_setting(request),
         'display_full_song_order': _get_display_full_song_order(request),
+        # Set when someone's been sent here because they need to log in
+        'login_required': 'login_required' in request.GET,
         **_get_base_context(request),
     }
     return render(request, 'rechorder/settings.html', context)
@@ -1377,8 +1463,10 @@ def user_update(request, user_id):
 ##########################################################################################
 
 
+@_admin_required
 def upload(request):
     if request.method == 'POST':
+        current_user = _get_user(request)
         if request.FILES.get('zipfile') is not None:
             with zipfile.ZipFile(request.FILES['zipfile']) as zip_file:
                 file_names = zip_file.namelist()
@@ -1392,7 +1480,7 @@ def upload(request):
 
                         song_data = song_from_onsong_text(data)
                         if song_data is not None:
-                            song = Song(**song_data)
+                            song = Song(created_by=current_user, last_modified_by=current_user, **song_data)
                             song.save()
                             print('Added song "{}"'.format(song.title))
                     except Exception as e:
@@ -1415,6 +1503,8 @@ def upload(request):
                 )
                 if existing_songs.count() == 0:
                     new_song = Song(
+                        created_by=current_user,
+                        last_modified_by=current_user,
                         title=song_data['title'],
                         artist=song_data['artist'],
                         original_key=song_data['original_key'],

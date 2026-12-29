@@ -1,3 +1,281 @@
-from django.test import TestCase
+from django.test import Client, TestCase
+from django.urls import reverse
 
-# Create your tests here.
+from rechorder.models import ItemInSet, Set, Song, Tag, User
+from rechorder.urls import urlpatterns
+
+# Every URL must be in exactly one of these lists. If you've added a URL and test_all_urls_are_listed is failing,
+# decide who should be able to use it, and give the view the matching decorator:
+
+# Anyone can use these. They mustn't change songs or sets.
+PUBLIC = {
+    'index', 'songs', 'song', 'song.print', 'song.xml', 'song.verse_order_errors', 'song.transpose',
+    'songs.download_xml', '_download',
+    'sets', 'set', 'set.print', 'set.song',
+    'beaming.toggle', 'beaming.status', 'slave', 'slave_to', 'slave_token',
+    'settings', 'settings.set',
+    # These do their own checks
+    'user', 'user.update', 'users', 'user.login', 'user.create', 'user.logout',
+}
+
+# @_user_required
+USERS_ONLY = {
+    'song.create', 'song.update', 'song.delete',
+    'set.new', 'set.duplicate',
+}
+
+# @_user_required, and the user has to be able to edit the set
+SET_EDITORS_ONLY = {
+    'set.add_song', 'set.remove_song', 'set.add_text_item', 'set.update_order', 'set.rename', 'set.item.delete',
+    'item_in_set.update_notes', 'item_in_set.set_key', 'item_in_set.set_title',
+}
+
+# @_user_required, and the user has to own the set
+SET_OWNER_ONLY = {'set.delete', 'set.add_collaborator', 'set.remove_collaborator'}
+
+# @_admin_required
+ADMINS_ONLY = {'songs.deleted', 'song.restore', 'tags', 'tag.create', 'tag.delete', '_upload'}
+
+# These show a page on GET, so can't be POST only
+ALLOW_GET = {'song.create', 'songs.deleted', 'tags', '_upload'}
+
+
+class PermissionTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create(uuid='owner-uuid', name='owner', password='x')
+        self.collaborator = User.objects.create(uuid='collaborator-uuid', name='collaborator', password='x')
+        self.other = User.objects.create(uuid='other-uuid', name='other', password='x')
+        self.admin = User.objects.create(uuid='admin-uuid', name='admin', password='x', is_admin=True)
+
+        self.song = Song.objects.create(title='Song', artist='Artist', original_key=0, verse_order='v1', raw='{v1}\nHi')
+        self.tag = Tag.objects.create(name='Tag')
+        self.set = Set.objects.create(owner=self.owner.uuid, name='Set')
+        self.set.collaborators.add(self.collaborator)
+        self.item = self.add_item(self.set)
+
+    def add_item(self, this_set):
+        return ItemInSet.objects.create(
+            set=this_set, song=self.song, index_in_set=0, sounding_key_index=0, notes='Line 1\nLine 2',
+            item_type=ItemInSet.ItemInSetType.SONG)
+
+    def client_for(self, uuid=None):
+        client = Client()
+        if uuid is not None:
+            session = client.session
+            session['user_uuid'] = uuid
+            session.save()
+        return client
+
+    def url(self, name):
+        for pattern in urlpatterns:
+            if pattern.name == name:
+                ids = {
+                    'song_id': self.song.pk,
+                    'set_id': self.set.pk,
+                    'item_in_set_id': self.item.pk,
+                }
+                return reverse(name, kwargs={k: ids[k] for k in pattern.pattern.regex.groupindex})
+
+    def post_data(self, name):
+        return {
+            'song.create': {'title': 'New', 'artist': 'A', 'original_key': 0, 'content': '{v1}'},
+            'song.update': {'title': 'Changed', 'artist': 'A', 'original_key': 0, 'key_notes': '', 'verse_order': 'v1',
+                            'content': '{v1}'},
+            'set.add_song': {'song_id': self.song.pk},
+            'set.remove_song': {'song_id': self.song.pk},
+            'set.update_order': {'new_order': '[{}]'.format(self.item.pk)},
+            'set.rename': {'name': 'Renamed'},
+            'set.item.delete': {'item_id': self.item.pk},
+            'set.add_collaborator': {'collaborator_name': 'other'},
+            'set.remove_collaborator': {'collaborator_name': 'collaborator'},
+            'item_in_set.update_notes': {'notes': 'New'},
+            'item_in_set.set_key': {'sounding_key_index': 1},
+            'item_in_set.set_title': {'new_title': 'New'},
+            'tag.create': {'tag_name': 'New'},
+            'tag.delete': {'tag_id': self.tag.pk},
+        }.get(name, {})
+
+    def post(self, client, name):
+        return client.post(self.url(name), self.post_data(name), headers={'X-Requested-With': 'XMLHttpRequest'})
+
+    def snapshot(self):
+        models = (Song, Set, ItemInSet, Tag, Set.collaborators.through, Song.tags.through)
+        return [list(model.objects.order_by('pk').values()) for model in models]
+
+    def assert_rejected(self, client, names, status):
+        before = self.snapshot()
+        for name in sorted(names):
+            with self.subTest(url=name):
+                self.assertEqual(self.post(client, name).status_code, status)
+                self.assertEqual(self.snapshot(), before)
+
+    def assert_accepted(self, uuid, names):
+        for name in sorted(names):
+            with self.subTest(url=name):
+                self.assertIn(self.post(self.client_for(uuid), name).status_code, (200, 302))
+            # Undo whatever that changed, so that each URL is tested with the same data
+            for model in (Song, Set, Tag, User):
+                model.objects.all().delete()
+            self.setUp()
+
+    def test_all_urls_are_listed(self):
+        lists = (PUBLIC, USERS_ONLY, SET_EDITORS_ONLY, SET_OWNER_ONLY, ADMINS_ONLY)
+        listed = [name for names in lists for name in names]
+        self.assertCountEqual(listed, {pattern.name for pattern in urlpatterns})
+
+    def test_guests_cannot_change_anything(self):
+        self.assert_rejected(self.client_for(), USERS_ONLY | SET_EDITORS_ONLY | SET_OWNER_ONLY, 401)
+        self.assert_rejected(self.client_for(), ADMINS_ONLY, 403)
+
+    def test_guests_cannot_change_their_old_sets(self):
+        # Sets made before logging in was required belong to a uuid with no user
+        self.set.owner = 'guest-uuid'
+        self.set.save()
+        self.assert_rejected(self.client_for('guest-uuid'), SET_EDITORS_ONLY | SET_OWNER_ONLY, 401)
+        self.assertContains(self.client_for('guest-uuid').get(self.url('set')), 'Set')
+
+    def test_users_cannot_change_other_peoples_sets(self):
+        self.assert_rejected(self.client_for(self.other.uuid), SET_EDITORS_ONLY | SET_OWNER_ONLY | ADMINS_ONLY, 403)
+
+    def test_collaborators_cannot_do_owner_things(self):
+        self.assert_rejected(self.client_for(self.collaborator.uuid), SET_OWNER_ONLY, 403)
+
+    def test_permitted_users(self):
+        self.assert_accepted('other-uuid', USERS_ONLY)
+        self.assert_accepted('collaborator-uuid', SET_EDITORS_ONLY)
+        self.assert_accepted('owner-uuid', SET_EDITORS_ONLY | SET_OWNER_ONLY)
+        self.assert_accepted('admin-uuid', ADMINS_ONLY - {'songs.deleted', 'tags'})
+
+    def test_get_does_not_change_anything(self):
+        before = self.snapshot()
+        for name in sorted((USERS_ONLY | SET_EDITORS_ONLY | SET_OWNER_ONLY | ADMINS_ONLY)):
+            with self.subTest(url=name):
+                response = self.client_for(self.admin.uuid).get(self.url(name))
+                self.assertEqual(response.status_code, 200 if name in ALLOW_GET else 405)
+                self.assertEqual(self.snapshot(), before)
+
+    def test_guests_are_sent_to_log_in(self):
+        login = reverse('settings') + '?login_required=1'
+        self.assertRedirects(self.client_for().get(reverse('song.create')), login)
+        self.assertRedirects(self.client_for().post(reverse('set.new')), login)
+        self.assertContains(self.client_for().get(login), 'You need to log in')
+
+    def test_song_authors_are_recorded(self):
+        self.post(self.client_for(self.owner.uuid), 'song.create')
+        song = Song.objects.get(title='New')
+        self.assertEqual((song.created_by, song.last_modified_by), (self.owner, self.owner))
+
+        self.song = song
+        self.post(self.client_for(self.other.uuid), 'song.update')
+        song.refresh_from_db()
+        self.assertEqual((song.created_by, song.last_modified_by), (self.owner, self.other))
+
+    def test_edit_controls(self):
+        song_in_set = reverse('set.song', args=[self.set.pk, 0])
+        # (page, something that's only there if you can edit, who can edit)
+        pages = (
+            (self.url('song'), 'id="btn-editor-save"', {'owner', 'collaborator', 'other'}),
+            (self.url('song'), 'action="/set/new"', {'owner', 'collaborator', 'other'}),
+            (self.url('songs'), 'href="/song/create"', {'owner', 'collaborator', 'other'}),
+            (self.url('sets'), 'action="/set/new"', {'owner', 'collaborator', 'other'}),
+            (self.url('set'), 'id="btn-editor-save"', {'owner', 'collaborator'}),
+            (self.url('set'), '/duplicate"', {'owner', 'collaborator', 'other'}),
+            (song_in_set, 'id="btn-notes-editor-save"', {'owner', 'collaborator'}),
+        )
+        for page, control, editors in pages:
+            for name in ('owner', 'collaborator', 'other', 'guest'):
+                with self.subTest(page=page, control=control, user=name):
+                    # The guest uuid has no user
+                    response = self.client_for(name + '-uuid').get(page)
+                    self.assertEqual(control in response.content.decode(), name in editors)
+
+        for name in ('owner', 'collaborator', 'other', 'guest'):
+            self.assertContains(self.client_for(name + '-uuid').get(self.url('set')), 'id="btn-share"')
+
+        # Everyone can still read the notes
+        self.assertContains(self.client_for().get(song_in_set), 'Line 1<br>Line 2')
+
+
+class SetListTests(TestCase):
+    BUTTON = 'My sets</button>'
+    SHARED_BUTTON = 'Shared with me</button>'
+
+    def setUp(self):
+        self.me = User.objects.create(uuid='me', name='me', password='x')
+        User.objects.create(uuid='them', name='them', password='x')
+        for owner in ('me', 'them', 'old-guest'):
+            for is_public in (True, False):
+                name = '{} {}'.format(owner, 'public' if is_public else 'private')
+                Set.objects.create(owner=owner, name=name, is_public=is_public)
+
+    def client_for(self, uuid):
+        client = Client()
+        session = client.session
+        session['user_uuid'] = uuid
+        session.save()
+        return client
+
+    def assert_shows(self, response, names):
+        self.assertCountEqual([s.name for s in response.context['sets']], names)
+
+    def test_shows_my_sets_and_public_sets(self):
+        response = self.client_for('me').get('/set/')
+        self.assert_shows(response, ['me public', 'me private', 'them public', 'old-guest public'])
+        self.assertContains(response, self.BUTTON)
+
+    def test_filter_is_remembered(self):
+        client = self.client_for('me')
+        mine = ['me public', 'me private']
+        self.assert_shows(client.get('/set/?mine=1'), mine)
+        self.assert_shows(client.get('/set/'), mine)
+        self.assert_shows(client.get('/set/?page=1'), mine)
+        self.assertEqual(len(client.get('/set/?mine=0').context['sets']), 4)
+        self.assertEqual(len(client.get('/set/').context['sets']), 4)
+
+    def test_shared_sets(self):
+        for name in ('them public', 'them private'):
+            this_set = Set.objects.get(name=name)
+            # With more than one collaborator, to check that the set's only listed once
+            this_set.collaborators.add(self.me, User.objects.get(name='them'))
+
+        mine = ['me public', 'me private']
+        shared = ['them public', 'them private']
+        client = self.client_for('me')
+        response = client.get('/set/')
+        self.assert_shows(response, mine + shared + ['old-guest public'])
+        self.assertContains(response, self.SHARED_BUTTON)
+        self.assertContains(response, 'Shared with you', count=2)
+
+        self.assert_shows(client.get('/set/?shared=1'), shared)
+        self.assert_shows(client.get('/set/?mine=1'), mine + shared)
+        self.assert_shows(client.get('/set/?shared=0'), mine)
+
+    def test_header_link(self):
+        set_url = reverse('set', args=[Set.objects.get(name='me public').pk])
+        client = self.client_for('me')
+        # From the set itself, it goes to the list. From anywhere else, it goes to the current set
+        self.assertEqual(client.get(set_url).context['header_link_set'], '/set/')
+        self.assertEqual(client.get('/song/').context['header_link_set'], set_url)
+
+    def test_set_list_keeps_current_set(self):
+        first, second = Set.objects.get(name='me public'), Set.objects.get(name='me private')
+        client = self.client_for('me')
+        client.get(reverse('set', args=[first.pk]))
+        client.get('/set/')
+        self.assertEqual(client.get('/song/').context['current_set_id'], first.pk)
+        client.get(reverse('set', args=[second.pk]))
+        self.assertEqual(client.get('/song/').context['current_set_id'], second.pk)
+
+    def test_guests(self):
+        public =['me public', 'them public', 'old-guest public']
+        client = self.client_for('new-guest')
+        # They can't see the button, so they mustn't be able to get stuck with the filter on
+        response = client.get('/set/?mine=1&shared=1')
+        self.assert_shows(response, public)
+        self.assertNotContains(response, self.BUTTON)
+
+        # Guests with sets from before logging in was required can still find them
+        response = self.client_for('old-guest').get('/set/?mine=1')
+        self.assert_shows(response, ['old-guest public', 'old-guest private'])
+        self.assertContains(response, self.BUTTON)
+        self.assertNotContains(response, self.SHARED_BUTTON)

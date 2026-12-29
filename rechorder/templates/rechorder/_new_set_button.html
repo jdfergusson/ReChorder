@@ -1,0 +1,9 @@
+{% load static %}
+
+{% if user %}
+    <form action="{% url 'set.new' %}" method="post">
+        {% csrf_token %}
+        <input type="image" class="img-btn right-aligned-img" alt="Create new set" title="Create new set"
+               src="{% static 'rechorder/icons/mdi-file-plus-outline.svg' %}">
+    </form>
+{% endif %}

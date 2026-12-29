@@ -1,0 +1,4 @@
+{# Shown to guests in place of the edit controls. Requires action, e.g. "edit this song" #}
+{% if not user %}
+    <p class="login-hint"><a href="{% url 'settings' %}?login_required=1">Log in</a> to {{ action }}</p>
+{% endif %}

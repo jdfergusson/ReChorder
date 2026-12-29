@@ -363,7 +363,6 @@ class Set(models.Model):
         return ItemInSet.objects.filter(set=self, item_type=ItemInSet.ItemInSetType.SONG).count()
     
     def can_user_edit(self, uuid):
-        print(uuid, self.name, self.owner, self.collaborators)
         if uuid == self.owner:
             return True
         

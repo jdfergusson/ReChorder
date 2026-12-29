@@ -243,7 +243,9 @@
                 }
             },
             error: function(data) {
-                $('#collaborators-feedback').text("Unknown user");
+                if (data.status == 404) {
+                    $('#collaborators-feedback').text("Unknown user");
+                }
             }
         });
     }
@@ -374,30 +376,21 @@
 
 {% block title %}
     {% if can_edit %}
-        {% if set_items %}
-            <a href="{% url 'set.song' set.pk 0 %}">
-                <img class="img-btn right-aligned-img"
-                     src="{% static 'rechorder/icons/mdi-chevron-right-box-outline.svg' %}">
-            </a>
-        {% endif %}
         <img class="img-btn right-aligned-img" id="btn-add-text-item" src="{% static 'rechorder/icons/mdi-text-box-plus-outline.svg' %}">
-    {% else %}
-        <a href="{% url 'set.duplicate' set.pk %}">
-            <img class="img-btn right-aligned-img"
-                 src="{% static 'rechorder/icons/mdi-content-duplicate.svg' %}">
-        </a>
-        <img class="img-btn right-aligned-img" id="btn-share"
-             src="{% static 'rechorder/icons/mdi-share-outline.svg' %}">
     {% endif %}
+    {% if user %}
+        <form action="{% url 'set.duplicate' set.pk %}" method="post">
+            {% csrf_token %}
+            <input type="image" class="img-btn right-aligned-img" alt="Copy this set" title="Copy this set"
+                   src="{% static 'rechorder/icons/mdi-content-duplicate.svg' %}">
+        </form>
+    {% endif %}
+    <img class="img-btn right-aligned-img" id="btn-share"
+         src="{% static 'rechorder/icons/mdi-share-outline.svg' %}">
 
     <h2>
         <a href="{% url 'sets' %}">Sets</a> &#8594;
-        {% if am_i_owner %}
-            <a href="{% url 'sets_mine' %}">Mine</a>
-        {% else %}
-            <a href="{% url 'sets_others' %}">Others'</a>
-        {% endif %}
-        &#8594;</h2><br>
+    </h2><br>
     <h1><span id="name-read-only">{{ set.name }}</span></h1>
 
     {% if can_edit %}
