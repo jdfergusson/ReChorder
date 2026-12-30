@@ -67,12 +67,6 @@
 {% endblock %}
 
 {% block title %}
-{% if user and item_in_set.item_type == ItemInSetType.SONG %}
-     <a href="{% url 'song' song.id %}">
-        <img class="img-btn right-aligned-img"
-             src="{% static 'rechorder/icons/mdi-pencil-outline.svg' %}">
-    </a>
-{% endif %}
 <h2>
     <a href="{% url 'sets' %}">Sets</a>
     &#8594;
@@ -81,9 +75,8 @@
     {{ current_index|add:'1' }} of {{ set_length }}
 </h2><br>
 {% if item_in_set.item_type == ItemInSetType.SONG %}
-    <div id="song-title-container">
-        {% include 'rechorder/_song_title.html' %}
-    </div>
+    {# Not in #song-title-container, as updateSong() would replace it with one without the link #}
+    {% include 'rechorder/_song_title.html' with link_to_song=True %}
 {% elif item_in_set.item_type == ItemInSetType.TEXT %}
     <h1 class="text-item-title">{{ item_in_set.title }}</h1>
 {% endif %}

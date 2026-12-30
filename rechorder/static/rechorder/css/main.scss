@@ -32,6 +32,7 @@ $col-text-light: $col-light-grey;
 $max-page-width: 1000px;
 $thin-section-width: 400px;
 $spacing-width: 10px;
+$run-over-indent: 20px;
 // The icons, plus the padding on them and #div-header
 $header-height: 3.6rem;
 
@@ -327,8 +328,8 @@ button:disabled, select:disabled {
 }
 
 @media(hover:hover) {
-    .img-actions:hover {
-        background-image: $col-btn-hover;
+    .img-actions:not(.img-action-selected):hover {
+        background-color: $col-btn-hover;
     }
 }
 
@@ -352,8 +353,8 @@ h2 {
     color: $col-text;
 }
 
-h2 a {
-    color: $col-text;
+h1 a, h2 a {
+    color: inherit;
 }
 
 h3 {
@@ -444,6 +445,10 @@ hr {
         margin-top: 0.5em;
     }
 
+    summary h2 {
+        margin-top: 0;
+    }
+
     p + p {
         margin-top: 1em;
     }
@@ -509,11 +514,16 @@ hr {
  *********************************************************/
 
 .resizer-buttons {
-    display:flex;
+    /* Equal widths, whatever's in the buttons */
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 4px;
 
     button {
         border-radius: 0;
-        margin: 0 2px 0 2px;
+        width: auto;
+        margin: 0;
     }
 
     button:disabled {
@@ -524,14 +534,12 @@ hr {
 }
 
 .resizer-buttons>:first-child {
-    margin-left: 0;
     border-top-left-radius: 100vh;
     border-bottom-left-radius: 100vh;
     padding-left: 0.7em;
 }
 
 .resizer-buttons>:last-child {
-    margin-right: 0;
     border-top-right-radius: 100vh;
     border-bottom-right-radius: 100vh;
     padding-right: 0.7em;
@@ -546,8 +554,6 @@ hr {
 
 /* The number between the - and + buttons. Sized like the buttons, but paler as it can't be pressed */
 .spinner-value {
-    width: 100%;
-    margin: 0 2px;
     border: 2px solid transparent;
     text-align: center;
     color: $col-text;
@@ -588,7 +594,8 @@ hr {
     }
 }
 
-#formatting-settings summary {
+/* The heading of a section that folds away, with an arrow to the right */
+summary {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -609,7 +616,7 @@ hr {
     }
 }
 
-#formatting-settings details[open] summary img {
+details[open] summary img {
     transform: rotate(-90deg);
 }
 
@@ -647,7 +654,7 @@ $tran-transition-time: 0.5s;
     }
 }
 
-.tran-selected, .tran-selected:hover {
+.tran-selected, .tran-selected:hover, .img-btn-header.tran-selected {
     background-color: $col-good;
     font-weight: bold;
 }
@@ -847,6 +854,16 @@ input[type=image].img-btn {
         margin: 0;
         vertical-align: bottom;
     }
+
+    /* Buttons that aren't tabs, on the same line */
+    .tab-list-right {
+        float: right;
+
+        /* So that the hover colour's the full height of the icon */
+        a {
+            display: block;
+        }
+    }
 }
 
 .tab-container {
@@ -960,6 +977,18 @@ input[type=image].img-btn {
     display: flex;
     justify-content: flex-start;
     flex-wrap: wrap;
+    /* Indents everything but the start of the line, so that it's clear what's run over from the line above */
+    padding-left: $run-over-indent;
+
+    >:first-child {
+        margin-left: -$run-over-indent;
+    }
+
+    /* The same for lyrics that wrap within the first block. Only long ones, as this makes short ones wider. */
+    >:first-child>:first-child .long-lyric {
+        padding-left: $run-over-indent;
+        text-indent: -$run-over-indent;
+    }
 }
 
 /* Blocks with no space between them, which have to stay on the same line */
@@ -1058,10 +1087,6 @@ mark {
             border-radius: $small-radius;
             padding: 0 5px 5px 5px;
         }
-    }
-
-    .section-c .block-lyric {
-        font-style: italic;
     }
 
     /* Without the dividers, there'd be no gap between the colours */
@@ -1256,6 +1281,11 @@ mark {
 
 .sortable-list li {
     padding-left: 0;
+}
+
+/* Keeps the outline of the text box clear of the button next to it */
+.sortable-list .list-expander {
+    margin-right: $spacing-width/2;
 }
 
 /* The user's own sets, in the list of everyone's */
@@ -1496,6 +1526,11 @@ input:checked + .toggle-slider:before {
     .no-print, .no-print * {
         display: none !important;
     }
+
+    /* For .colour-sections, if a song's printed without using the print page */
+    .section-content {
+        background-color: transparent !important;
+    }
 }
 
 
@@ -1519,6 +1554,7 @@ input:checked + .toggle-slider:before {
   
 /* Modal Content/Box */
 .modal-content {
+    position: relative; /* So that .modal-close goes in the corner of this, rather than the screen */
     background-color: #fefefe;
     margin: 15% auto; /* 15% from the top and centered */
     padding: 20px;
@@ -1533,9 +1569,14 @@ input:checked + .toggle-slider:before {
     right: 1em;
 }
 
-#share-modal .modal-content {
+#share {
     text-align: center;
-    position: relative;
+}
+
+#share button img {
+    height: 1.3em;
+    margin-right: 0.4em;
+    vertical-align: middle;
 }
 
 #share-qrcode {

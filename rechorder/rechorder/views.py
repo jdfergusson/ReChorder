@@ -663,7 +663,6 @@ def set_rename(request, set_id):
     _check_can_edit_set(request, this_set)
     this_set.name = request.POST.get('name')[:200]
     this_set.is_public = request.POST.get('is_public') == "true"
-    this_set.is_protected = request.POST.get('is_protected') == "true"
     this_set.save()
     return JsonResponse({'success': True, 'new_name': this_set.name})
 

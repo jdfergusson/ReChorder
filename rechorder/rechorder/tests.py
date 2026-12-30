@@ -194,10 +194,13 @@ class PermissionTests(TestCase):
                     self.assertEqual(control in response.content.decode(), name in editors)
 
         for name in ('owner', 'collaborator', 'other', 'guest'):
-            self.assertContains(self.client_for(name + '-uuid').get(self.url('set')), 'id="btn-share"')
+            for page in ('set', 'song'):
+                self.assertContains(self.client_for(name + '-uuid').get(self.url(page)), 'id="btn-toggle-share"')
 
         # Everyone can still read the notes
         self.assertContains(self.client_for().get(song_in_set), 'Line 1<br>Line 2')
+        # and use the title to get to the song
+        self.assertContains(self.client_for().get(song_in_set), '<h1 id="song-title"><a href="{}">'.format(self.url('song')))
 
 
 class SettingsTests(TestCase):
@@ -248,9 +251,11 @@ class SettingsTests(TestCase):
 
         self.assertEqual(self.set(colour_sections='false')['visual_style_classes'], '')
         self.assertEqual(self.set(colour_sections='true')['visual_style_classes'], 'colour-sections')
-        for url in (reverse('song', args=[self.song.pk]), reverse('song.print', args=[self.song.pk])):
-            self.assertContains(self.client.get(url), 'class="colour-sections">')
-            self.assertContains(self.client.get(url), 'class="song-section section-v"')
+        response = self.client.get(reverse('song', args=[self.song.pk]))
+        self.assertContains(response, 'class="colour-sections">')
+        self.assertContains(response, 'class="song-section section-v"')
+        # They're never coloured when printing
+        self.assertNotContains(self.client.get(reverse('song.print', args=[self.song.pk])), 'colour-sections')
 
         # Text without a heading isn't a chorus, even though it's given the same code
         for raw, order, count in (('{v1}\n[C]Hi\n\n{c1}\n[C]Ho', 'v1 c1 v1 c1', 1), ('[C]Hi', '', 0)):

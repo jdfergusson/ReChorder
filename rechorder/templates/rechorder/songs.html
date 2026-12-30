@@ -286,24 +286,27 @@
 {% endblock %}
 
 {% block title %}
-
-    {% if user %}
-        <a href="{% url 'song.create' %}">
-            <img class="img-actions right-aligned-img" src="{% static 'rechorder/icons/mdi-file-plus-outline.svg' %}">
-        </a>
-    {% endif %}
-    {% if user.is_admin %}
-        <a href="{% url 'songs.deleted' %}" title="Deleted songs">
-            <img class="img-actions right-aligned-img" src="{% static 'rechorder/icons/mdi-delete-outline.svg' %}" alt="Deleted songs">
-        </a>
-    {% endif %}
-
     <h1>Songs</h1><br>
 
     <ul class="tab-list">
         <li>
             <img class="img-actions" id="btn-toggle-filters" src="{% static 'rechorder/icons/mdi-filter-outline.svg' %}">
         </li>
+        {# These aren't tabs. The first is the furthest right. #}
+        {% if user %}
+            <li class="tab-list-right">
+                <a href="{% url 'song.create' %}" title="Add a song">
+                    <img class="img-actions" src="{% static 'rechorder/icons/mdi-file-plus-outline.svg' %}" alt="Add a song">
+                </a>
+            </li>
+        {% endif %}
+        {% if user.is_admin %}
+            <li class="tab-list-right">
+                <a href="{% url 'songs.deleted' %}" title="Deleted songs">
+                    <img class="img-actions" src="{% static 'rechorder/icons/mdi-file-restore-outline.svg' %}" alt="Deleted songs">
+                </a>
+            </li>
+        {% endif %}
     </ul>
 
     <div class="tab-container" id="filters" hidden>

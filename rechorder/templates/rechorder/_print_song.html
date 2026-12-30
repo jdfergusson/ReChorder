@@ -24,7 +24,7 @@
                             <div class="block">
                                 <div class="block-chord{% if block.chord.display_style == 'roman' %} roman{% endif %}">
                                     <mark>{{ block.chord.id }}<sup>{{ block.chord.quality }}</sup>{{ block.chord.formatted_bass_note }}</mark>
-                                </div><div class="block-lyric">{{ block.lyric | safe}}</div>
+                                </div><div class="block-lyric{% if block.lyric|length > 9 %} long-lyric{% endif %}">{{ block.lyric | safe}}</div>
                             </div>
                         {% endfor %}
                         </div>
@@ -55,7 +55,7 @@
                             <div class="block">
                                 <div class="block-chord{% if block.chord.display_style == 'roman' %} roman{% endif %}">
                                     <mark>{{ block.chord.id }}<sup>{{ block.chord.quality }}</sup>{{ block.chord.formatted_bass_note }}</mark>
-                                </div><div class="block-lyric">{{ block.lyric | safe}}</div>
+                                </div><div class="block-lyric{% if block.lyric|length > 9 %} long-lyric{% endif %}">{{ block.lyric | safe}}</div>
                             </div>
                         {% endfor %}
                         </div>

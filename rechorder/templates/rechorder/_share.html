@@ -1,0 +1,21 @@
+{# A QR code and link for the current page #}
+{% load static %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script type="text/javascript">
+    $(function() {
+        var shareUrl = window.location.origin + window.location.pathname;
+
+        $('#share-url').text(shareUrl);
+        $('#btn-copy-url').click(function() {
+            navigator.clipboard.writeText(shareUrl).then(function() {
+                $('#btn-copy-url span').text('Copied!');
+                setTimeout(function() { $('#btn-copy-url span').text('Copy link'); }, 2000);
+            });
+        });
+        new QRCode(document.getElementById('share-qrcode'), { text: shareUrl, width: 200, height: 200 });
+    });
+</script>
+
+<div id="share-qrcode"></div>
+<p id="share-url"></p>
+<button type="button" id="btn-copy-url"><img src="{% static 'rechorder/icons/mdi-content-copy.svg' %}" alt=""><span>Copy link</span></button>

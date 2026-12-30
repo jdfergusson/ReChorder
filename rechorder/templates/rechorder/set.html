@@ -91,15 +91,8 @@
         $('#areyousure').hide();
         $('#success').hide();
 
-        if (tab != 'editor') {
-            $('#editor').hide();
-            $('#btn-toggle-editor').removeClass('img-action-selected');
-        }
-
-        if (tab != 'collaborators') {
-            $('#collaborators').hide();
-            $('#btn-toggle-collaborators').removeClass('img-action-selected');
-        }
+        $('.tab-container').not('#' + tab).hide();
+        $('.tab-list img').not('#btn-toggle-' + tab).removeClass('img-action-selected');
 
         $('#' + tab).toggle();
         $('#btn-toggle-' + tab).toggleClass('img-action-selected');
@@ -114,7 +107,6 @@
             data: {
                 'name': $('#input-set-name').val(),
                 'is_public': $('#input-set-is-public').prop('checked'),
-                'is_protected': $('#input-set-is-protected').prop('checked'),
             },
             dataType: 'json',
             success: function(data) {
@@ -332,9 +324,6 @@
             {% if set.is_public %}
                 $('#input-set-is-public').prop('checked', true);
             {% endif %}
-            {% if set.is_protected %}
-                $('#input-set-is-protected').prop('checked', true);
-            {% endif %}
 
             $('#areyousure').hide();
             $('#success').hide();
@@ -359,6 +348,8 @@
             });
         {% endif %}
 
+        $('#btn-toggle-share').click(function() {toggleTab('share');});
+
         setItemInSetLinks();
 
         /* If the set has no songs and we're the owner, we can assume it's new - focus on the set name */
@@ -375,37 +366,45 @@
 {% endblock %}
 
 {% block title %}
-    {% if can_edit %}
-        <img class="img-btn right-aligned-img" id="btn-add-text-item" src="{% static 'rechorder/icons/mdi-text-box-plus-outline.svg' %}">
-    {% endif %}
-    {% if user %}
-        <form action="{% url 'set.duplicate' set.pk %}" method="post">
-            {% csrf_token %}
-            <input type="image" class="img-btn right-aligned-img" alt="Copy this set" title="Copy this set"
-                   src="{% static 'rechorder/icons/mdi-content-duplicate.svg' %}">
-        </form>
-    {% endif %}
-    <img class="img-btn right-aligned-img" id="btn-share"
-         src="{% static 'rechorder/icons/mdi-share-outline.svg' %}">
-
     <h2>
         <a href="{% url 'sets' %}">Sets</a> &#8594;
     </h2><br>
     <h1><span id="name-read-only">{{ set.name }}</span></h1>
 
-    {% if can_edit %}
-        <ul class="tab-list">
+    <ul class="tab-list">
+        {% if can_edit %}
             <li>
                 <img class="img-actions" id="btn-toggle-editor" src="{% static 'rechorder/icons/mdi-pencil-outline.svg' %}">
             </li>
-
-            {% if am_i_owner %}
+        {% endif %}
+        {% if can_edit and am_i_owner %}
             <li>
                 <img class="img-actions" id="btn-toggle-collaborators" src="{% static 'rechorder/icons/mdi-account-multiple-outline.svg' %}">
             </li>
-            {% endif %}
-        </ul>
+        {% endif %}
+        <li>
+            <img class="img-actions" id="btn-toggle-share" title="Share, print or copy" src="{% static 'rechorder/icons/mdi-share-outline.svg' %}">
+        </li>
+    </ul>
 
+    <div class="tab-container" id="share" hidden>
+        <div class="centred-div">
+            {% include 'rechorder/_share.html' %}
+            {% if set.num_of_items > 0 %}
+                <form action="{% url 'set.print' set.pk %}">
+                    <button><img src="{% static 'rechorder/icons/mdi-printer.svg' %}" alt="">Print all the songs</button>
+                </form>
+            {% endif %}
+            {% if user %}
+                <form action="{% url 'set.duplicate' set.pk %}" method="post">
+                    {% csrf_token %}
+                    <button><img src="{% static 'rechorder/icons/mdi-content-duplicate.svg' %}" alt="">Make a copy of this set</button>
+                </form>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if can_edit %}
         <div class="tab-container" id="editor">
             <div class="centred-div">
                 <table>
@@ -427,17 +426,6 @@
                                 <span class="toggle-slider round"></span>
                             </label>
 
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>
-                            Protected from deletion
-                        </td>
-                        <td>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="input-set-is-protected">
-                                <span class="toggle-slider round"></span>
-                            </label>
                         </td>
                     </tr>
                 </table>
@@ -494,12 +482,13 @@
         {% endfor %}
     </ul>
 
-    {% if set.num_of_items > 0 %}
-        <a href="{% url 'set.print' set.pk %}"><img class="img-btn right-aligned-img" src="{% static 'rechorder/icons/mdi-printer.svg' %}"></a>
-    {% else %}
-        Set list currently empty.
-        {% if can_edit %}Why not add some <a href="{% url 'songs' %}">songs</a>?{% endif %}
+    {% if set.num_of_items == 0 %}
+        <p>
+            Set list currently empty.
+            {% if can_edit %}Why not add some <a href="{% url 'songs' %}">songs</a>?{% endif %}
+        </p>
     {% endif %}
-
-    {% include 'rechorder/_share_modal.html' %}
+    {% if can_edit %}
+        <img class="img-actions" id="btn-add-text-item" title="Add a text item" src="{% static 'rechorder/icons/mdi-text-box-plus-outline.svg' %}">
+    {% endif %}
 {% endblock %}

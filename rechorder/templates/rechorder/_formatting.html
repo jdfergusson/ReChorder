@@ -72,11 +72,14 @@
         <h2>Repeats</h2>
         <div class="resizer-buttons" id="repeats">
             <button type="button" title="Show each section once" data-repeats="hide"
-                    class="text-btn{% if repeats == 'hide' %} tran-selected{% endif %}">Hide</button>
+                    class="img-btn-header{% if repeats == 'hide' %} tran-selected{% endif %}">
+                <img src="{% static 'rechorder/icons/text-off.svg' %}" alt="Hide"></button>
             <button type="button" title="Show the whole song, but only the titles of repeated sections" data-repeats="title"
-                    class="text-btn{% if repeats == 'title' %} tran-selected{% endif %}">Title</button>
+                    class="img-btn-header{% if repeats == 'title' %} tran-selected{% endif %}">
+                <img src="{% static 'rechorder/icons/mdi-text-short.svg' %}" alt="Title only"></button>
             <button type="button" title="Show the whole song, with every section in full" data-repeats="full"
-                    class="text-btn{% if repeats == 'full' %} tran-selected{% endif %}">Full</button>
+                    class="img-btn-header{% if repeats == 'full' %} tran-selected{% endif %}">
+                <img src="{% static 'rechorder/icons/mdi-text-long.svg' %}" alt="In full"></button>
         </div>
     </div>
 

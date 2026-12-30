@@ -20,7 +20,8 @@
     </script>
 
 </head>
-<body class="{{ visual_style_classes }}">
+{# The sections are never coloured when printing #}
+<body class="{{ visual_style_classes|cut:'colour-sections' }}">
 
     <div class="no-print">
         <a href="javascript:history.back()">Back</a><br>

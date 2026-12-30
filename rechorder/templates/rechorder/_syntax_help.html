@@ -1,17 +1,10 @@
-<script type="text/javascript">
+{% load static %}
 
-    $(function() {
-        $('#btn-syntax-help').click(function() {
-            $('#syntax-help').toggle()
-            $('#btn-syntax-help').toggleClass('btn-successful');
-        });
-    });
-</script>
-
-<p>
-    <button id="btn-syntax-help">Syntax Help</button>
-</p>
-<div id="syntax-help" hidden>
+<details id="syntax-help">
+    <summary>
+        <h2>Syntax help</h2>
+        <img src="{% static 'rechorder/icons/mdi-chevron-right.svg' %}" alt="">
+    </summary>
 
     <h1>Verses/Sections</h1>
     <p>
@@ -124,4 +117,4 @@
             [A]As I walk from earth in[B]to eternity [C#m]<br>
         </div>
     </p>
-</div>
+</details>
