@@ -95,7 +95,7 @@
 
     <div class="tab-container" id="share" hidden>
         <div class="centred-div">
-            {% include 'rechorder/_share.html' %}
+            {% include 'rechorder/_share.html' with has_lyrics_only=True %}
             <form action="{% url 'song.print' song.id %}">
                 <button><img src="{% static 'rechorder/icons/mdi-printer.svg' %}" alt="">Print this song</button>
             </form>

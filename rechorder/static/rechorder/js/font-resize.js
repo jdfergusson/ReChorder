@@ -17,8 +17,11 @@ function _fsReset(opt) {
     _fsRender(opt, opt.sizeDefault);
 }
 
+// Links to just the lyrics hide the chords without changing the setting saved on the device
+let isLyricsOnly = new URLSearchParams(window.location.search).get('lyrics_only') == 'true';
+
 function _fsShowOrHideChords() {
-    const show = localStorage.getItem('chords-disabled') != 'true';
+    const show = !isLyricsOnly && localStorage.getItem('chords-disabled') != 'true';
     $('#show-chords').prop('checked', show);
     // Sections marked with a ! have nothing to show without their chords
     $('.block-chord, .song-section.instrumental').toggle(show);
@@ -109,6 +112,7 @@ $(function() {
     $(_fs_chord_opt.buttonDecrease).click(function() {_fsDecrease(_fs_chord_opt);});
     $(_fs_chord_opt.buttonReset).click(function() {_fsReset(_fs_chord_opt);});
     $('#show-chords').change(function() {
+        isLyricsOnly = false;
         localStorage.setItem('chords-disabled', !this.checked);
         fsGo();
     });

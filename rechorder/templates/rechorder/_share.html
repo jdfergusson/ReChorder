@@ -1,21 +1,53 @@
 {# A QR code and link for the current page #}
+{# Set has_lyrics_only for a switch to make them open without the chords (see font-resize.js) #}
 {% load static %}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script type="text/javascript">
     $(function() {
-        var shareUrl = window.location.origin + window.location.pathname;
+        var shareUrl;
+        var qrCode = new QRCode(document.getElementById('share-qrcode'), { width: 200, height: 200 });
 
-        $('#share-url').text(shareUrl);
+        function showShareUrl() {
+            shareUrl = window.location.origin + window.location.pathname;
+            if ($('#share-lyrics-only').is(':checked')) {
+                shareUrl += '?lyrics_only=true';
+            }
+            $('#share-url').text(shareUrl);
+            qrCode.makeCode(shareUrl);
+        }
+
+        $('#share-lyrics-only').change(showShareUrl);
+        function showCopyResult(isCopied) {
+            $('#btn-copy-url span').text(isCopied ? 'Copied!' : 'Please copy the link above');
+            setTimeout(function() { $('#btn-copy-url span').text('Copy link'); }, 2000);
+        }
+
+        /* Browsers only have navigator.clipboard on https and localhost, so otherwise select the link and copy that */
+        function copySelectedUrl() {
+            window.getSelection().selectAllChildren(document.getElementById('share-url'));
+            showCopyResult(document.execCommand('copy'));
+        }
+
         $('#btn-copy-url').click(function() {
-            navigator.clipboard.writeText(shareUrl).then(function() {
-                $('#btn-copy-url span').text('Copied!');
-                setTimeout(function() { $('#btn-copy-url span').text('Copy link'); }, 2000);
-            });
+            if (navigator.clipboard) {
+                navigator.clipboard.writeText(shareUrl).then(function() { showCopyResult(true); }, copySelectedUrl);
+            } else {
+                copySelectedUrl();
+            }
         });
-        new QRCode(document.getElementById('share-qrcode'), { text: shareUrl, width: 200, height: 200 });
+        showShareUrl();
     });
 </script>
 
 <div id="share-qrcode"></div>
 <p id="share-url"></p>
+{% if has_lyrics_only %}
+<p class="left-and-right">
+    <span>Share lyrics only</span>
+    <label class="toggle-switch">
+        <input type="checkbox" id="share-lyrics-only" autocomplete="off">
+        <span class="toggle-slider round"></span>
+    </label>
+</p>
+{% endif %}
 <button type="button" id="btn-copy-url"><img src="{% static 'rechorder/icons/mdi-content-copy.svg' %}" alt=""><span>Copy link</span></button>
