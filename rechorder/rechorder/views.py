@@ -181,6 +181,7 @@ def _get_visual_style(request):
         'hide_chord_highlight': _get_hide_chord_highlight(request),
         'hide_nav_buttons': _get_hide_nav_buttons(request),
         'colour_sections': _get_colour_sections(request),
+        'lock_notes': request.session.get('lock_notes', False),
     }
     classes = [name.replace('_', '-') for name, is_on in settings.items() if is_on]
     return {**settings, 'visual_style_classes': ' '.join(classes)}
@@ -1311,7 +1312,7 @@ def settings_set(request):
         request.session['chord_display_style'] = request.POST['display_style']
     if 'repeats' in request.POST:
         request.session['repeats'] = request.POST['repeats']
-    for name in ('opt_line_breaks', 'colour_sections',
+    for name in ('opt_line_breaks', 'colour_sections', 'lock_notes',
                  'hide_section_hr', 'hide_chord_highlight', 'hide_nav_buttons'):
         if name in request.POST:
             request.session[name] = bool(json.loads(request.POST[name]))

@@ -725,6 +725,20 @@ $tran-transition-time: 0.5s;
     font-style: italic;
 }
 
+/* Keep the notes on the screen while the song scrolls behind them. Long notes scroll separately, to leave room for it. */
+@media screen {
+    .lock-notes #notes-section-container:has(~ #song) {
+        position: sticky;
+        top: $header-height;
+        z-index: 1;
+        max-height: 33vh;
+        overflow-y: auto;
+        padding-bottom: 5px;
+        border-bottom: 1px solid $col-light-grey;
+        background-color: white;
+    }
+}
+
 /**********************************************************
  * Collaborators
  *********************************************************/

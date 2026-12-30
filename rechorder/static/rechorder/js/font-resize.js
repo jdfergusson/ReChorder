@@ -77,11 +77,17 @@ function _fsShowAutoLimits() {
     });
 }
 
-// Shrinks the text from the maximum size to the minimum, until the song fits between the header and the bottom of the
-// screen. The sizes chosen for when auto-sizing's off only set how big the chords and lyrics are next to each other.
+// The height of what stays at the top of the screen: the header, and the notes if they're locked
+function getFixedHeight() {
+    return $('#div-header').outerHeight() + ($('.lock-notes #notes-section-container:visible').outerHeight(true) || 0);
+}
+
+// Shrinks the text from the maximum size to the minimum, until the song fits between what's fixed at the top and the
+// bottom of the screen. The sizes chosen for when auto-sizing's off only set how big the chords and lyrics are next to
+// each other.
 function _fsAutoSize() {
     const minimum = getAutoLimit('auto-min-size');
-    const height = window.innerHeight - $('#div-header').outerHeight() - 10;
+    const height = window.innerHeight - getFixedHeight() - 10;
     const maximum = getAutoLimit('auto-max-size');
     const chosen = [_fs_chord_opt, _fs_lyrics_opt].map(opt => parseFloat(localStorage.getItem(opt.cookieName)));
     const [chords, lyrics] = chosen.map(size => size * maximum / Math.max(...chosen));

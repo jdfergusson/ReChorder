@@ -16,6 +16,8 @@
                 if (data["success"])
                 {
                     updateNotesOnPage();
+                    /* Locked notes take up room, so the song might need fitting to the screen again */
+                    if (typeof fsGo == 'function') fsGo();
                 }
             },
         });

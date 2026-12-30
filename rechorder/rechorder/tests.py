@@ -242,6 +242,15 @@ class SettingsTests(TestCase):
 
         self.assertNotIn('song_data', self.set(display_style='letters'))
 
+    def test_lock_notes(self):
+        self.assertNotContains(self.client.get(self.song_in_set_url), 'class="lock-notes"')
+        self.assertEqual(self.set(lock_notes='true')['visual_style_classes'], 'lock-notes')
+        response = self.client.get(self.song_in_set_url)
+        self.assertContains(response, 'class="lock-notes"')
+        self.assertContains(response, 'id="lock-notes" checked')
+        # There aren't any notes outside of a set
+        self.assertNotContains(self.client.get(reverse('song', args=[self.song.pk])), 'id="lock-notes"')
+
     def test_colour_sections(self):
         # The setting's old name
         session = self.client.session

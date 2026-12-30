@@ -1,5 +1,5 @@
 {# Requires song, item_in_set (if it's in a set), and for _transposer.html to be on the page too #}
-{# Set has_nav_buttons if the page has the previous/next buttons #}
+{# Set has_nav_buttons if the page has the previous/next buttons and the notes #}
 
 <script type="text/javascript">
     function saveFormatting() {
@@ -17,6 +17,7 @@
                 'hide_chord_highlight': JSON.stringify(!$('#show-chord-highlight').prop('checked')),
                 {% if has_nav_buttons %}
                     'hide_nav_buttons': JSON.stringify(!$('#show-nav-buttons').prop('checked')),
+                    'lock_notes': JSON.stringify($('#lock-notes').prop('checked')),
                 {% endif %}
                 'song_id': "{{ song.pk }}",
                 {% if item_in_set %}
@@ -152,6 +153,13 @@
             <span class="toggle-slider round"></span>
         </label>
     </p>
+    <p class="left-and-right">
+        <span>Lock notes</span>
+        <label class="toggle-switch">
+            <input type="checkbox" id="lock-notes" {% if lock_notes %}checked{% endif %}>
+            <span class="toggle-slider round"></span>
+        </label>
+    </p>
     {% endif %}
     <p class="left-and-right">
         <span>Section dividers</span>
@@ -184,7 +192,7 @@
             fittedWidth = window.innerWidth;
             fsGo();
             {% if item_in_set %}
-                if ($('#auto-size').prop('checked')) window.scrollTo(0, $('#song').offset().top - $('#div-header').outerHeight());
+                if ($('#auto-size').prop('checked')) window.scrollTo(0, $('#song').offset().top - getFixedHeight());
             {% endif %}
         });
     });
