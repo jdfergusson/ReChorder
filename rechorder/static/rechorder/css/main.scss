@@ -12,8 +12,16 @@ $col-highlight: #bec1e6;
 $col-highlight-transparent: #bec1e600;
 
 $col-light-grey: #c4c4c4;
-$col-mid-grey: #626262;
-$col-dark-grey: #303539;
+// The icons (in ../icons) are filled with $col-text too, so if it changes, they need changing to match
+$col-text: #3a4a63;
+$col-text-dark: #1f2a44;
+// For less important text, like the artists in the song list
+$col-text-muted: #5f6f86;
+// A version of $col-highlight that's dark enough for text
+$col-highlight-text: #7d82c8;
+$col-highlight-light: #ecedf8;
+$col-row-divider: #e3e9ef;
+$col-row-hover: #f3f7fa;
 $col-btn-hover: #cee0ec;
 $col-btn-hover-translucent: #cee0ec80;
 $col-disabled: #ffffffa0;
@@ -24,6 +32,18 @@ $col-text-light: $col-light-grey;
 $max-page-width: 1000px;
 $thin-section-width: 400px;
 $spacing-width: 10px;
+// The icons, plus the padding on them and #div-header
+$header-height: 3.6rem;
+
+// Edges
+$panel-border: 1px solid #d5dade;
+$panel-radius: 10px;
+$small-radius: 4px;
+$popup-shadow: 0 4px 24px #00000033;
+
+// GothicA1's letters sit this far above the middle of the line, so buttons and inputs have this much more padding above
+// the text than the average, and this much less below, to centre it
+$text-offset: 0.06em;
 
 $fade-time: 0.2s;
 
@@ -62,6 +82,44 @@ $fade-time: 0.2s;
         url("../fonts/PlayfairDisplay/PlayfairDisplay-Bold.woff") format("woff"),
         url("../fonts/PlayfairDisplay/PlayfairDisplay-Bold.ttf") format("truetype");
     font-weight: 700;
+}
+
+/* Used for the titles in lists (semi-bold) and headings (bold) */
+@font-face {
+    font-family: "Outfit";
+    src:
+        url("../fonts/Outfit/Outfit-SemiBold.woff2") format("woff2"),
+        url("../fonts/Outfit/Outfit-SemiBold.woff") format("woff");
+    font-weight: 600;
+}
+
+@font-face {
+    font-family: "Outfit";
+    src:
+        url("../fonts/Outfit/Outfit-Bold.woff2") format("woff2"),
+        url("../fonts/Outfit/Outfit-Bold.woff") format("woff");
+    font-weight: 700;
+}
+
+/* Less common accented letters, which browsers only download if they're needed */
+$latin-ext: U+100-130, U+132-151, U+154-17E, U+1CD-1CE, U+218-21B, U+237, U+1E80-1E85, U+1E9E, U+1EF2-1EF3;
+
+@font-face {
+    font-family: "Outfit";
+    src:
+        url("../fonts/Outfit/Outfit-SemiBold-ext.woff2") format("woff2"),
+        url("../fonts/Outfit/Outfit-SemiBold-ext.woff") format("woff");
+    font-weight: 600;
+    unicode-range: $latin-ext;
+}
+
+@font-face {
+    font-family: "Outfit";
+    src:
+        url("../fonts/Outfit/Outfit-Bold-ext.woff2") format("woff2"),
+        url("../fonts/Outfit/Outfit-Bold-ext.woff") format("woff");
+    font-weight: 700;
+    unicode-range: $latin-ext;
 }
 
 
@@ -168,8 +226,6 @@ form {
 }
 
 #div-title {
-    box-shadow: 0 0 20px 0px white;
-    background-color: $col-base;
     max-width: $max-page-width;
     margin: 0 auto;
     padding: $spacing-width;
@@ -178,7 +234,7 @@ form {
 
 #adder {
     text-align: center;
-    color: $col-dark-grey;
+    color: $col-text-dark;
 }
 
 #adder ul, #transposer ul, #editor ul {
@@ -192,25 +248,26 @@ form {
 }
 
 button, select {
+    font-family: inherit;
     font-size: large;
-    color: $col-mid-grey;
-    font-variant: small-caps;
+    color: $col-text;
     text-decoration: none;
     border: 2px solid #00000000;
     background-color: $col-base;
-    padding: 0.3em 1em;
+    /* 1px less than on inputs, as the border's 1px thicker, so they're the same height */
+    padding: calc(#{0.3em + $text-offset} - 1px) 1em calc(#{0.3em - $text-offset} - 1px) 1em;
     transition: $fade-time;
     border-radius: 100vmax;
 }
 
 input {
+    font-family: inherit;
     font-size: large;
-    color: $col-mid-grey;
-    //font-variant: small-caps;
+    color: $col-text;
     text-decoration: none;
-    border: 2px solid $col-light-grey;
+    border: 1px solid $col-light-grey;
     background-color: #ffffff;
-    padding: 0.3em 1em;
+    padding: (0.3em + $text-offset) 1em (0.3em - $text-offset) 1em;
     transition: $fade-time;
     border-radius: 100vmax;
     width: 100%;
@@ -219,7 +276,7 @@ input {
 
 
 input:focus {
-    outline: 2px solid $col-mid-grey;
+    outline: 2px solid $col-text;
 }
 
 .btn-successful {
@@ -277,12 +334,12 @@ button:disabled, select:disabled {
 
 .img-action-selected {
     background-color: $col-highlight;
+    border-radius: $panel-radius $panel-radius 0 0;
 }
 
 h1 {
     font-weight: bold;
     font-size: x-large;
-    font-variant: small-caps;
     display: inline;
     margin: 0;
 }
@@ -290,14 +347,13 @@ h1 {
 h2 {
     font-size: large;
     font-weight: normal;
-    font-variant: small-caps;
     display: inline;
     margin: 0;
-    color: $col-mid-grey;
+    color: $col-text;
 }
 
 h2 a {
-    color: $col-mid-grey;
+    color: $col-text;
 }
 
 h3 {
@@ -305,18 +361,39 @@ h3 {
     display: inline;
     margin: 0;
     font-weight: normal;
-    color: $col-mid-grey;
+    color: $col-text;
+}
+
+/* The bold headings. Other h2s and h3s are used for things like the artist, which look like normal text. */
+h1, .section-title, #resizer h2, #formatting-settings h2, .transposer h2, #collaborators h2, #syntax-help h2,
+.error-box h2 {
+    font-family: 'Outfit', 'GothicA1', sans-serif;
+    font-weight: bold;
+    color: $col-text-dark;
+}
+
+/* The key's in the heading, but should match the other keys */
+.transposer h2 select, #sk-read-only {
+    font-family: 'GothicA1', sans-serif;
+}
+
+#div-title h1 {
+    font-size: 1.75rem;
+    line-height: 1.2;
 }
 
 textarea {
     box-sizing: border-box;
     width: 100%;
+    border: 1px solid $col-light-grey;
+    border-radius: $panel-radius;
+    padding: 0.5em;
 }
 
 hr {
     height: 0px;
     border: 0px;
-    border-bottom: 1px solid $col-mid-grey;
+    border-bottom: 1px solid $col-text;
     margin-top: 5px;
     margin-bottom: 5px;
 }
@@ -365,8 +442,6 @@ hr {
 
     h2 {
         margin-top: 0.5em;
-        color: black;
-        font-weight: bold;
     }
 
     p + p {
@@ -376,8 +451,10 @@ hr {
 
 .code-block {
     background-color: white;
-    color: $col-dark-grey;
-    border: 2px solid $col-light-grey;
+    color: $col-text-dark;
+    border: $panel-border;
+    border-radius: $panel-radius;
+    padding: 0.5em;
     font-family: monospace;
     max-width: $thin-section-width;
     margin: auto;
@@ -406,8 +483,7 @@ hr {
 
     font-size: large;
     font-weight: normal;
-    font-variant: small-caps;
-    color: $col-mid-grey;
+    color: $col-text;
 
     td {
         padding-bottom: $spacing-width;
@@ -415,6 +491,11 @@ hr {
 
     tr > td + td {
         padding-left: $spacing-width;
+    }
+
+    /* Keep the labels on one line */
+    tr > td:first-child {
+        white-space: nowrap;
     }
 
     .img-btn-header {
@@ -456,12 +537,16 @@ hr {
     padding-right: 0.7em;
 }
 
+/* This applies when hovering too, so it goes red as soon as it's clicked */
+#fs-c-toggle.chords-off {
+    background-color: $col-bad;
+}
+
 /* Goes in .resizer-buttons, and is the same height as the image buttons */
-.text-btn {
-    padding: 0.15em;
+.resizer-buttons>.text-btn {
+    padding: (0.15em + $text-offset) 0.15em (0.15em - $text-offset) 0.15em;
     font-size: x-large;
     line-height: 1.5em;
-    font-variant: normal;
 }
 
 /* The number between the - and + buttons. Sized like the buttons, but paler as it can't be pressed */
@@ -469,36 +554,77 @@ hr {
     width: 100%;
     margin: 0 2px;
     border: 2px solid transparent;
-    color: $col-mid-grey;
+    text-align: center;
+    color: $col-text;
     background-color: $col-base-light;
 }
 
-.text-btn.roman {
+.resizer-buttons>.text-btn.roman {
     font-family: 'PlayfairDisplay', serif;
+    /* This font sits below the middle instead */
+    padding-top: 0.15em - $text-offset;
+    padding-bottom: 0.15em + $text-offset;
 }
 
-#resizer, #formatting-settings {
-    text-align: center;
+/* A heading, with its buttons to the right. Kept short so that the song can be seen below on a phone. */
+.formatting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: $spacing-width*0.8;
 
     h2 {
-        padding: $spacing-width*2 0 $spacing-width/2 0;
-        display: block;
-        font-size: x-large;
+        margin-right: $spacing-width;
+        white-space: nowrap;
     }
+
+    /* Narrower if there isn't room, on small phones */
+    .resizer-buttons {
+        flex: 0 1 13em;
+    }
+
+    /* Everything in the buttons scales with these. They're different so that both come out the same height. */
+    .text-btn {
+        font-size: 1.25rem;
+    }
+
+    .img-btn-header {
+        font-size: 0.9375rem;
+    }
+}
+
+#formatting-settings summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: $spacing-width/2 0;
+    cursor: pointer;
+    -webkit-tap-highlight-color: $col-btn-hover-translucent;
+
+    /* Safari's own arrow */
+    &::-webkit-details-marker {
+        display: none;
+    }
+
+    img {
+        width: 1.75em;
+        height: 1.75em;
+        transform: rotate(90deg);
+        transition: transform $fade-time;
+    }
+}
+
+#formatting-settings details[open] summary img {
+    transform: rotate(-90deg);
 }
 
 #formatting-settings .left-and-right {
     font-size: large;
-    font-variant: small-caps;
-    color: $col-mid-grey;
+    color: $col-text;
 }
 
 #formatting-settings .left-and-right + .left-and-right {
     margin-top: $spacing-width;
-}
-
-#resizer>:first-child {
-    padding-top: 0;
 }
 
 /**********************************************************
@@ -510,11 +636,7 @@ $tran-transition-time: 0.5s;
 .transposer {
     max-width: $thin-section-width;
     margin: auto;
-    color: $col-mid-grey;
-
-    h2 {
-        font-size: x-large;
-    }
+    color: $col-text;
 
     button {
         width: 100%;
@@ -589,7 +711,7 @@ $tran-transition-time: 0.5s;
 
 .notes {
     font-style: italic;
-    color: $col-mid-grey;
+    color: $col-text;
 }
 
 #notes-section-container {
@@ -608,12 +730,11 @@ $tran-transition-time: 0.5s;
  *********************************************************/
 #collaborators {
     text-align: center;
-    color: $col-dark-grey;
+    color: $col-text-dark;
 
     h2 {
         padding: $spacing-width 0 $spacing-width/2 0;
         display: block;
-        font-size: x-large;
     }
 }
 
@@ -642,7 +763,6 @@ $tran-transition-time: 0.5s;
     }
 
     .collaborator-name {
-        font-variant: small-caps;
         font-size: large;
     }
 }
@@ -652,14 +772,10 @@ $tran-transition-time: 0.5s;
  *********************************************************/
 
 .error-box {
-    border: 2px solid red;
-    padding: 0.2em;
+    border: 1px solid red;
+    border-radius: $panel-radius;
+    padding: 0.5em;
     background-color: $col-bad;
-}
-
-.error-box h2 {
-    color: black;
-    font-weight: bold;
 }
 
 #verse-order-error ul {
@@ -742,11 +858,17 @@ input[type=image].img-btn {
 
 .tab-container {
     background-color: white;
-    border: 3px solid $col-highlight;
+    border: $panel-border;
+    border-radius: $panel-radius;
     margin: 0;
     padding: $spacing-width;
     z-index: 20;
     position: relative;
+}
+
+/* The left-most tab is right above this corner, so if it's selected, the corner has to be square for them to join up */
+.tab-list:has(li:first-child .img-action-selected) ~ .tab-container {
+    border-top-left-radius: 0;
 }
 
 /**********************************************************
@@ -754,33 +876,37 @@ input[type=image].img-btn {
  **********************************************************/
 
 .main-content-list .list-primary {
-    font-size: large;
-    font-weight: bold;
-    font-variant: small-caps;
-    color: black;
+    font-family: 'Outfit', 'GothicA1', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 600;
+    line-height: 1.25;
+    color: $col-text-dark;
 }
 
 .main-content-list .list-secondary {
-    font-size: normal;
+    font-size: 0.85rem;
     font-weight: normal;
-    font-variant: small-caps;
-    color: $col-mid-grey;
+    line-height: 1.2;
+    color: $col-text-muted;
 }
 
-.main-content-list .list-tertiary {
-    font-size: small;
-    font-weight: normal;
-    font-variant: small-caps;
-    color: $col-mid-grey;
+.main-content-list .list-tag {
+    display: inline-block;
+    font-size: 0.75rem;
+    line-height: 1.2;
+    margin-right: 2px;
+    padding: 2px 6px 1px 6px;
+    border-radius: $small-radius;
+    color: $col-text;
+    background-color: $col-highlight-light;
 }
 
 .main-content-list li {
-    border-left: 4px solid;
-    padding-left: 1em;
-    padding-bottom: 2px;
-    margin-bottom: 5px;
-    border-bottom: 1px solid;
-    border-color: $col-mid-grey;
+    /* Room for the bar on .my-set */
+    border-left: 4px solid transparent;
+    padding: 5px 0 5px 6px;
+    line-height: 1.1;
+    border-bottom: 1px solid $col-row-divider;
     display: flex;
     align-items: center;
     background-color: white;
@@ -789,14 +915,19 @@ input[type=image].img-btn {
 
 @media(hover:hover) {
     .main-content-list li:hover {
-        border-color:$col-base;
+        background-color: $col-row-hover;
+    }
+
+    /* The whole row's tinted already */
+    .main-content-list li a:hover {
+        background-color: transparent;
     }
 }
 
 .main-content-list {
     list-style-type: none;
     padding: 0;
-    margin: 0;
+    margin: 0 0 $spacing-width 0;
 }
 
 .main-content-list img {
@@ -815,12 +946,12 @@ input[type=image].img-btn {
 
     select {
         background-color: transparent;
-        border: 2px solid $col-mid-grey;
+        border: 1px solid $col-light-grey;
     }
 }
 
 .main-content-list a {
-    color: black;
+    color: $col-text-dark;
 }
 
 /**********************************************************
@@ -868,6 +999,7 @@ input[type=image].img-btn {
 
 mark {
     padding-top: 0.2em;
+    border-radius: $small-radius;
     background-color: $col-good;
 }
 
@@ -891,6 +1023,33 @@ mark {
 /* Only split a section across columns if it's too long for one */
 .song-section {
     break-inside: avoid;
+}
+
+/* The visual style settings. The body has the class of each one that's on. */
+.hide-section-hr .song-section-hr {
+    display: none;
+}
+
+.hide-chord-highlight mark {
+    background-color: transparent;
+}
+
+.hide-nav-buttons #set-nav-btns img {
+    opacity: 0;
+}
+
+.distinguish-choruses .song-section.chorus {
+    .block-lyric {
+        font-style: italic;
+    }
+
+    /* The left margin and padding together indent the text by 20px */
+    .section-content {
+        background-color: #eff5f9;
+        border-radius: $small-radius;
+        margin: 0 0 0 15px;
+        padding: 0 5px 5px 5px;
+    }
 }
 
 .text-item-title {
@@ -965,32 +1124,58 @@ mark {
  * Song list
  **********************************************************/
 
-#songlist {
-    list-style-type: none;
-    margin: 0;
-    padding: 0;
+/* Songs are grouped by first letter, with a pale line between songs and a stronger one between groups */
+.song-group {
+    display: flex;
+    align-items: flex-start;
+    border-bottom: 1px solid $col-base;
+
+    ul {
+        flex: 1;
+        min-width: 0;
+        /* Hide the last song's line, as the group has its own there. The last song showing depends on the filters, so
+           :last-child wouldn't work. It's cut by 2px as the rows aren't a whole number of pixels tall. */
+        margin-bottom: -1px;
+        clip-path: inset(0 0 2px 0);
+    }
+
+    li {
+        border-left: 0;
+    }
+}
+
+/* Stays just below the header until the last of its songs has been scrolled past */
+.song-group-letter {
+    position: sticky;
+    top: $header-height;
+    flex: none;
+    width: 1.7em;
+    /* The height of a song, so that it lines up with the first one */
+    line-height: 49px;
+    text-align: center;
+    font-family: 'Outfit', 'GothicA1', sans-serif;
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: $col-highlight-text;
 }
 
 .song-in-list {
     .name {
         font-size: large;
         font-weight: bold;
-        font-variant: small-caps;
-        color: black;
+        color: $col-text-dark;
     }
 
     .artist {
         font-size: normal;
         font-weight: normal;
-        font-variant: small-caps;
-        color: $col-mid-grey;
+        color: $col-text;
     }
 
     .key {
         font-size: small;
         font-weight: normal;
-        font-variant: small-caps;
-        color: $col-mid-grey;
+        color: $col-text;
     }
 }
 
@@ -1001,13 +1186,15 @@ mark {
 }
 
 .song-list-add-to-set {
-    display: flex;
-    justify-content: flex-end;
+    flex: none;
+    /* A 4px gap above, below and to the right. The row's padding is 5px, so this goes 1px into it. */
+    margin: -1px 4px -1px 0;
 }
 
 .song-list-song-container {
     transition: 2s;
     display: flex;
+    align-items: center;
     width: 100%;
 }
 
@@ -1019,8 +1206,17 @@ mark {
     border: 0px;
     border-radius: 0;
     padding: 0;
-    min-width: 2.5em;
     transition: $fade-time;
+    /* The same size on every song, however tall its row is. This is just taller than a title and artist, so it sets the
+       height of a normal row, and the gaps around it come out the same in every browser. */
+    display: block;
+    width: 42px;
+    height: 42px;
+}
+
+/* Let the row's highlight show through */
+.add-song-to-set-button {
+    background-color: transparent;
 }
 
 .remove-song-from-set-button {
@@ -1046,9 +1242,7 @@ mark {
 
 /* The user's own sets, in the list of everyone's */
 .main-content-list li.my-set {
-    border-left: 10px solid $col-highlight;
-    // The bar's 6px thicker than on other sets, so take that off here to keep the text lined up
-    padding-left: calc(1em - 6px);
+    border-left-color: $col-highlight;
 }
 
 .text-item-in-set {
@@ -1116,12 +1310,11 @@ mark {
 
         + label {
             font-size: large;
-            color: $col-dark-grey;
-            font-variant: small-caps;
+            color: $col-text-dark;
             text-decoration: none;
             border: 2px solid #00000000;
             background-color: $col-bad;
-            padding: 0.3em 1em;
+            padding: (0.3em + $text-offset) 1em (0.3em - $text-offset) 1em;
             transition: $fade-time;
             border-radius: 100vmax;
         }
@@ -1131,7 +1324,7 @@ mark {
 .settings-section {
     margin: auto;
     padding-bottom: $spacing-width;
-    border-bottom: solid 2px $col-light-grey;
+    border-bottom: $panel-border;
     max-width: $thin-section-width;
 
     input, button {
@@ -1256,7 +1449,6 @@ input:checked + .toggle-slider:before {
 
 .paginator {
     text-align: center;
-    font-variant: small-caps;
     font-size: large;
     img {
         height: 2em;
@@ -1312,8 +1504,8 @@ input:checked + .toggle-slider:before {
     background-color: #fefefe;
     margin: 15% auto; /* 15% from the top and centered */
     padding: 20px;
-    border: 3px solid #bec1e6;
-    border-radius: 20px;
+    border-radius: $panel-radius;
+    box-shadow: $popup-shadow;
     width: 80%; /* Could be more or less, depending on screen size */
 }
 
@@ -1352,11 +1544,13 @@ input:checked + .toggle-slider:before {
 .ui-menu {
     text-align: left;
     background-color: white;
-    border: 3px solid $col-light-grey;
-    color: $col-mid-grey;
+    border: $panel-border;
+    border-radius: $panel-radius;
+    box-shadow: $popup-shadow;
+    overflow: hidden;
+    color: $col-text;
     list-style-type: none;
     font-size: large;
-    font-variant: small-caps;
     padding: 0;
 
 

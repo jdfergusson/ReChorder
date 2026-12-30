@@ -171,13 +171,15 @@ def _get_distinguish_choruses(request):
 
 
 def _get_visual_style(request):
-    """ The context for _visual_style.html """
-    return {
+    """ The visual style settings, and the classes to put on the page's body so that main.scss applies them """
+    settings = {
         'hide_section_hr': _get_hide_section_hr(request),
         'hide_chord_highlight': _get_hide_chord_highlight(request),
         'hide_nav_buttons': _get_hide_nav_buttons(request),
         'distinguish_choruses': _get_distinguish_choruses(request),
     }
+    classes = [name.replace('_', '-') for name, is_on in settings.items() if is_on]
+    return {**settings, 'visual_style_classes': ' '.join(classes)}
 
 
 def _get_base_context(request, **overrides):
@@ -1202,7 +1204,9 @@ def song_transpose(request):
 
 
 def songs(request):
-    _songs = Song.objects.filter(is_deleted=False).order_by('title')
+    # The page groups these by letter, so that has to come first. Databases vary in how they sort capitals and accents.
+    _songs = sorted(Song.objects.filter(is_deleted=False).prefetch_related('tags'),
+                    key=lambda song: (song.list_letter, song.title.lower()))
 
     # In this case, the current set is only wanted if the current user can edit it.
     song_ids_in_set = []
@@ -1320,7 +1324,7 @@ def settings_set(request):
 
     response = {
         'success': True,
-        'visual_style_html': render_to_string('rechorder/_visual_style.html', _get_visual_style(request)),
+        'visual_style_classes': _get_visual_style(request)['visual_style_classes'],
     }
 
     # If the user's looking at a song, send it back with the new settings applied

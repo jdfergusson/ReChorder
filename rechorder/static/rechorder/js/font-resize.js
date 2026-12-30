@@ -34,6 +34,7 @@ function _fsToggleChords() {
 
 function _fsShowOrHideChords() {
     disabled = JSON.parse(localStorage.getItem('chords-disabled'));
+    $('#fs-c-toggle').toggleClass('chords-off', Boolean(disabled));
     if (disabled) {
         $('.block-chord').hide()
         // Sections marked with a ! have nothing to show without their chords

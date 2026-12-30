@@ -4,9 +4,11 @@
 {# Sets the number of columns in everything with the class song-columns #}
 
 <script type="text/javascript" src="{% static 'rechorder/js/columns.js' %}"></script>
-<h2>Columns</h2>
-<div class="resizer-buttons" id="columns" data-storage-name="{{ storage_name }}">
-    <button type="button" title="Fewer columns" class="text-btn" id="columns-decrease">&minus;</button>
-    <span class="text-btn spinner-value" id="columns-value">1</span>
-    <button type="button" title="More columns" class="text-btn" id="columns-increase">+</button>
+<div class="formatting-row">
+    <h2>Columns</h2>
+    <div class="resizer-buttons" id="columns" data-storage-name="{{ storage_name }}">
+        <button type="button" title="Fewer columns" class="text-btn" id="columns-decrease">&minus;</button>
+        <span class="text-btn spinner-value" id="columns-value">1</span>
+        <button type="button" title="More columns" class="text-btn" id="columns-increase">+</button>
+    </div>
 </div>

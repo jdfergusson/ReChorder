@@ -1,3 +1,6 @@
+import re
+from html import unescape
+
 from django.template.loader import render_to_string
 from django.test import Client, TestCase
 from django.urls import reverse
@@ -227,7 +230,7 @@ class SettingsTests(TestCase):
     def test_song_is_sent_back_with_new_settings(self):
         data = self.set(display_style='roman', hide_section_hr='true', song_id=self.song.pk)
         self.assertIn('block-chord roman', data['song_data']['song_html'])
-        self.assertIn('hr.song-section-hr', data['visual_style_html'])
+        self.assertEqual(data['visual_style_classes'], 'hide-section-hr')
         self.assertEqual(data['song_data']['key_details']['key_index'], 3)
 
         # In a set, it has to stay in the set's key
@@ -237,9 +240,10 @@ class SettingsTests(TestCase):
         self.assertNotIn('song_data', self.set(display_style='letters'))
 
     def test_distinguish_choruses(self):
-        rule = '.song-section.chorus'
-        self.assertNotIn(rule, self.set(distinguish_choruses='false')['visual_style_html'])
-        self.assertIn(rule, self.set(distinguish_choruses='true')['visual_style_html'])
+        self.assertEqual(self.set(distinguish_choruses='false')['visual_style_classes'], '')
+        self.assertEqual(self.set(distinguish_choruses='true')['visual_style_classes'], 'distinguish-choruses')
+        for url in (reverse('song', args=[self.song.pk]), reverse('song.print', args=[self.song.pk])):
+            self.assertContains(self.client.get(url), 'class="distinguish-choruses">')
 
         # Text without a heading isn't a chorus, even though it's given the same code
         for raw, order, count in (('{v1}\n[C]Hi\n\n{c1}\n[C]Ho', 'v1 c1 v1 c1', 1), ('[C]Hi', '', 0)):
@@ -263,6 +267,25 @@ class SettingsTests(TestCase):
                 for text in ('id="show-nav-buttons"', "'hide_nav_buttons':"):
                     self.assertEqual(text in response.content.decode(), has_nav_buttons)
         self.assertNotContains(self.client.get(reverse('settings')), 'id="chord-display-style"')
+
+
+class SongListTests(TestCase):
+    def test_grouped_by_letter(self):
+        for title in ('Zion', 'be Still', 'Élan', 'Abide', 'Echo', '10,000', 'Bless', "'Tis", 'Even'):
+            Song.objects.create(title=title, original_key=0, raw='{v1}\nHi')
+        Song.objects.create(title='Quiet', original_key=0, raw='{v1}\nHi', is_deleted=True)
+
+        html = self.client.get(reverse('songs')).content.decode()
+        self.assertEqual(html.count('<li class="song-li-all'), 9)
+        # The letters and titles, in the order they're on the page
+        found = re.findall(r'class="(?:song-group-letter|list-primary)">(.*?)<', html)
+        self.assertEqual([unescape(text) for text in found], [
+            '#', "'Tis", '10,000',
+            'A', 'Abide',
+            'B', 'be Still', 'Bless',
+            'E', 'Echo', 'Even', 'Élan',
+            'Z', 'Zion',
+        ])
 
 
 class SetListTests(TestCase):

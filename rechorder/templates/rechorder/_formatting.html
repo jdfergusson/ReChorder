@@ -24,7 +24,7 @@
                 {% endif %}
             },
             success: function(data) {
-                $('#visual-style').replaceWith(data.visual_style_html);
+                $('body').attr('class', data.visual_style_classes);
                 updateSong(data.song_data);
             },
         });
@@ -40,22 +40,30 @@
     });
 </script>
 
+{% load static %}
 {% include 'rechorder/_font_resizer.html' %}
 
 <div class="centred-div" id="formatting-settings">
-    <h2>Chord display style</h2>
-    <div class="resizer-buttons" id="chord-display-style">
-        <button type="button" title="Letters" data-style="letters"
-                class="text-btn{% if chord_display_style == 'letters' %} tran-selected{% endif %}">F</button>
-        <button type="button" title="Nashville" data-style="nashville"
-                class="text-btn{% if chord_display_style == 'nashville' %} tran-selected{% endif %}">4</button>
-        <button type="button" title="Roman numerals" data-style="roman"
-                class="text-btn roman{% if chord_display_style == 'roman' %} tran-selected{% endif %}">IV</button>
+    <div class="formatting-row">
+        <h2>Chord style</h2>
+        <div class="resizer-buttons" id="chord-display-style">
+            <button type="button" title="Letters" data-style="letters"
+                    class="text-btn{% if chord_display_style == 'letters' %} tran-selected{% endif %}">F</button>
+            <button type="button" title="Nashville" data-style="nashville"
+                    class="text-btn{% if chord_display_style == 'nashville' %} tran-selected{% endif %}">4</button>
+            <button type="button" title="Roman numerals" data-style="roman"
+                    class="text-btn roman{% if chord_display_style == 'roman' %} tran-selected{% endif %}">IV</button>
+        </div>
     </div>
 
     {% include 'rechorder/_columns.html' with storage_name='song-columns' %}
 
-    <h2>Visual style</h2>
+    {# Folded away to begin with, so that there's room to see the song below on a phone #}
+    <details>
+    <summary>
+        <h2>Visual style</h2>
+        <img src="{% static 'rechorder/icons/mdi-chevron-right.svg' %}" alt="">
+    </summary>
     <p class="left-and-right">
         <span>Optional line breaks</span>
         <label class="toggle-switch">
@@ -100,4 +108,5 @@
         </label>
     </p>
     {% endif %}
+    </details>
 </div>

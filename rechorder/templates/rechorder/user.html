@@ -147,11 +147,14 @@
 </form>
 
     {% if user.is_admin %}
-        <form class="settings-boxes yes-no-selection">
-            <hr>
-            <input class="pressable" type="checkbox" id="check-is-admin" name="check-is-admin">
-            <label for="check-is-admin" class="key-label">Admin</label>
-        </form>
+        <hr>
+        <div class="left-and-right">
+            <h2>Admin</h2>
+            <label class="toggle-switch">
+                <input type="checkbox" id="check-is-admin">
+                <span class="toggle-slider round"></span>
+            </label>
+        </div>
     {% endif %}
 
 {% endblock %}

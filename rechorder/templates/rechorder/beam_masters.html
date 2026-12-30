@@ -18,12 +18,14 @@
 {% block content %}
     <ul class="main-content-list">
         {% for master in masters %}
-            <li id="song-in-list">
+            <li>
                 <div class="list-expander">
                     <a href="{% url 'slave_to' master.pk %}">
                         <span class="list-primary">{% if  master.current_item %}{{ master.current_item.set.name }}{% else %}No Set{% endif %}</span><br>
-                        <span class="list-secondary">Beamed by: {{ master.beamer_device_name }}</span><br>
-                        <span class="list-tertiary">last used {{ master.last_updated|naturaltime }}</span>
+                        <span class="list-secondary">
+                            Beamed by {{ master.beamer_device_name }} &middot;
+                            Last used {{ master.last_updated|naturaltime }}
+                        </span>
                     </a>
                 </div>
                 {% if master.current_item %}

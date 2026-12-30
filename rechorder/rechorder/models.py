@@ -9,6 +9,7 @@ from xml.etree import ElementTree
 from xml.dom import minidom
 
 import re
+import unicodedata
 from .music_handler.chord import Chord
 from .music_handler.interpret import interpret_absolute_chord
 
@@ -71,6 +72,12 @@ class Song(models.Model):
     ###########################################
     # NON-DATABASE FUNCTIONS
     ###########################################
+
+    @property
+    def list_letter(self):
+        """The letter to list the song under. Accents are ignored, and anything that isn't a letter goes under #."""
+        first = unicodedata.normalize('NFD', self.title.strip())[:1].upper()
+        return first if first.isascii() and first.isalpha() else '#'
 
     def check_verse_order(self):
         problems = []
