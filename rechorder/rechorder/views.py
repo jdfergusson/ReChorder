@@ -144,10 +144,12 @@ def _get_optional_line_breaks_setting(request):
     return opt_line_breaks
 
 
-def _get_display_full_song_order(request):
-    display_full_song_order = \
-        request.session['display_full_song_order'] = bool(request.session.get('display_full_song_order', False))
-    return display_full_song_order
+def _get_repeats(request):
+    """ How to show sections that come up more than once: not at all, just the title, or in full """
+    if request.session.get('repeats') not in ('hide', 'title', 'full'):
+        # This used to be an on/off setting, so carry over what people had chosen
+        request.session['repeats'] = 'full' if request.session.get('display_full_song_order') else 'hide'
+    return request.session['repeats']
 
 
 def _get_hide_section_hr(request):
@@ -163,6 +165,26 @@ def _get_hide_chord_highlight(request):
 def _get_hide_nav_buttons(request):
     hide_nav_buttons = request.session['hide_nav_buttons'] = bool(request.session.get('hide_nav_buttons', False))
     return hide_nav_buttons
+
+
+def _get_colour_sections(request):
+    # This used to be called distinguish_choruses, so carry over what people had chosen
+    colour_sections = request.session['colour_sections'] = \
+        bool(request.session.get('colour_sections', request.session.get('distinguish_choruses', False)))
+    return colour_sections
+
+
+def _get_visual_style(request):
+    """ The visual style settings, and the classes to put on the page's body so that main.scss applies them """
+    settings = {
+        'hide_section_hr': _get_hide_section_hr(request),
+        'hide_chord_highlight': _get_hide_chord_highlight(request),
+        'hide_nav_buttons': _get_hide_nav_buttons(request),
+        'colour_sections': _get_colour_sections(request),
+        'lock_notes': request.session.get('lock_notes', False),
+    }
+    classes = [name.replace('_', '-') for name, is_on in settings.items() if is_on]
+    return {**settings, 'visual_style_classes': ' '.join(classes)}
 
 
 def _get_base_context(request, **overrides):
@@ -205,9 +227,7 @@ def _get_base_context(request, **overrides):
         **links,
         'user': user,
         'ItemInSetType': ItemInSet.ItemInSetType,
-        'hide_section_hr': _get_hide_section_hr(request),
-        'hide_chord_highlight': _get_hide_chord_highlight(request),
-        'hide_nav_buttons': _get_hide_nav_buttons(request),
+        **_get_visual_style(request),
     }
 
     return context
@@ -333,8 +353,9 @@ def _get_base_song_context_dict(request, song, item_in_set=None):
         'key_details': _get_key_details(request, song, item_in_set=item_in_set),
         'current_set': set,
         'set_is_editable': set_is_editable,
+        'chord_display_style': _get_display_style(request),
         'opt_line_breaks': _get_optional_line_breaks_setting(request),
-        'display_full_song_order': _get_display_full_song_order(request),
+        'repeats': _get_repeats(request),
         'is_verse_order_okay': not bool(song.check_verse_order()),
         'beaming_enabled': _is_beaming(request),
         'available_tags': Tag.objects.all().order_by(Lower('name')),
@@ -342,9 +363,16 @@ def _get_base_song_context_dict(request, song, item_in_set=None):
 
 
 def _get_update_song_data(request, song, item_in_set=None):
+    """ Everything that updateSong() in _transposer.html needs to redraw the song """
+    key_index, capo_fret_number = _get_song_key_index(request, song, item_in_set=item_in_set)
+    song.display_in(key_index, _get_display_style(request))
+
+    context = {'song': song, **_get_base_song_context_dict(request, song, item_in_set=item_in_set)}
+
     return {
-        'song_html': render_to_string('rechorder/_print_song.html', {'song': song}),
-        'key_details': _get_key_details(request, song, item_in_set=item_in_set),
+        'song_html': render_to_string('rechorder/_print_song.html', context),
+        'key_details': context['key_details'],
+        'title_html': render_to_string('rechorder/_song_title.html', context),
         'song_meta': {
             'title': song.title,
             'artist': song.artist,
@@ -636,7 +664,6 @@ def set_rename(request, set_id):
     _check_can_edit_set(request, this_set)
     this_set.name = request.POST.get('name')[:200]
     this_set.is_public = request.POST.get('is_public') == "true"
-    this_set.is_protected = request.POST.get('is_protected') == "true"
     this_set.save()
     return JsonResponse({'success': True, 'new_name': this_set.name})
 
@@ -837,7 +864,7 @@ def set_print(request, set_id):
         'songs': songs,
         'set_id': this_set.pk,
         'opt_line_breaks': _get_optional_line_breaks_setting(request),
-        'display_full_song_order': _get_display_full_song_order(request),
+        'repeats': _get_repeats(request),
         **_get_base_context(request),
     }
 
@@ -1079,7 +1106,7 @@ def song_print(request, song_id):
     context = {
         'songs': songs,
         'opt_line_breaks': _get_optional_line_breaks_setting(request),
-        'display_full_song_order': _get_display_full_song_order(request),
+        'repeats': _get_repeats(request),
         **_get_base_context(request),
     }
 
@@ -1177,32 +1204,13 @@ def song_transpose(request):
     # Save the key information
     _set_transpose_data(request, song_id, transpose_data, item_in_set=item_in_set)
 
-    key_index, capo_fret_number = _get_song_key_index(request, song, item_in_set=item_in_set)
-    display_style = _get_display_style(request)
-    song.display_in(key_index, display_style)
-
-    base_song_context_dict = _get_base_song_context_dict(request, song, item_in_set=item_in_set)
-
-    return JsonResponse({
-        'song_html': render_to_string(
-            'rechorder/_print_song.html',
-            {'song': song, **base_song_context_dict}
-        ),
-        'key_details': _get_key_details(request, song, item_in_set=item_in_set),
-        'title_html': render_to_string(
-            'rechorder/_song_title.html',
-            {'song': song, **base_song_context_dict}
-        ),
-
-        'song_meta': {
-            'title': song.title,
-            'artist': song.artist,
-        },
-    })
+    return JsonResponse(_get_update_song_data(request, song, item_in_set=item_in_set))
 
 
 def songs(request):
-    _songs = Song.objects.filter(is_deleted=False).order_by('title')
+    # The page groups these by letter, so that has to come first. Databases vary in how they sort capitals and accents.
+    _songs = sorted(Song.objects.filter(is_deleted=False).prefetch_related('tags'),
+                    key=lambda song: (song.list_letter, song.title.lower()))
 
     # In this case, the current set is only wanted if the current user can edit it.
     song_ids_in_set = []
@@ -1289,9 +1297,6 @@ def settings(request):
         'selected_shapes': _get_selected_chord_shapes(request),
         'possible_shapes': [{'name': KEYS[i], 'index': i} for i in range(12)],
         'device_name': _get_or_create_device_name(request),
-        'chord_display_style': _get_display_style(request),
-        'opt_line_breaks': _get_optional_line_breaks_setting(request),
-        'display_full_song_order': _get_display_full_song_order(request),
         # Set when someone's been sent here because they need to log in
         'login_required': 'login_required' in request.GET,
         **_get_base_context(request),
@@ -1300,26 +1305,43 @@ def settings(request):
 
 
 def settings_set(request):
-    request.session['selected_chord_shapes'] = \
-        [int(i) for i in json.loads(request.POST.get('permitted_shapes', ''))]
-    request.session['chord_display_style'] = request.POST.get('display_style', 'letters')
-    request.session['device_name'] = request.POST.get('device_name', '["Unnamed Device"]').strip()
-    request.session['opt_line_breaks'] = bool(json.loads(request.POST.get('opt_line_breaks', 'false')))
-    request.session['display_full_song_order'] = bool(json.loads(request.POST.get('display_full_song_order', 'false')))
-    request.session['hide_section_hr'] = bool(json.loads(request.POST.get('hide_section_hr', 'false')))
-    request.session['hide_chord_highlight'] = bool(json.loads(request.POST.get('hide_chord_highlight', 'false')))
-    request.session['hide_nav_buttons'] = bool(json.loads(request.POST.get('hide_nav_buttons', 'false')))
-    request.session.modified = True
+    # The settings are split between the settings page and the formatting tab on songs, so only change the ones we're sent
+    if 'permitted_shapes' in request.POST:
+        request.session['selected_chord_shapes'] = [int(i) for i in json.loads(request.POST['permitted_shapes'])]
+    if 'display_style' in request.POST:
+        request.session['chord_display_style'] = request.POST['display_style']
+    if 'repeats' in request.POST:
+        request.session['repeats'] = request.POST['repeats']
+    for name in ('opt_line_breaks', 'colour_sections', 'lock_notes',
+                 'hide_section_hr', 'hide_chord_highlight', 'hide_nav_buttons'):
+        if name in request.POST:
+            request.session[name] = bool(json.loads(request.POST[name]))
 
-    # Try to update the user's beam if it exists
-    try:
-        beam = Beam.objects.get(owner=_get_user_uuid(request))
-        beam.beamer_device_name = request.session['device_name']
-        beam.save()
-    except Beam.DoesNotExist:
-        pass
+    if 'device_name' in request.POST:
+        request.session['device_name'] = request.POST['device_name'].strip()
 
-    return JsonResponse({'success': True})
+        # Try to update the user's beam if it exists
+        try:
+            beam = Beam.objects.get(owner=_get_user_uuid(request))
+            beam.beamer_device_name = request.session['device_name']
+            beam.save()
+        except Beam.DoesNotExist:
+            pass
+
+    response = {
+        'success': True,
+        'visual_style_classes': _get_visual_style(request)['visual_style_classes'],
+    }
+
+    # If the user's looking at a song, send it back with the new settings applied
+    if 'song_id' in request.POST:
+        song = get_object_or_404(Song, pk=request.POST['song_id'])
+        item_in_set = None
+        if 'item_in_set_id' in request.POST:
+            item_in_set = get_object_or_404(ItemInSet, pk=request.POST['item_in_set_id'], song=song)
+        response['song_data'] = _get_update_song_data(request, song, item_in_set=item_in_set)
+
+    return JsonResponse(response)
 
 ##########################################################################################
 # Users

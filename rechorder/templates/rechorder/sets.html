@@ -55,17 +55,16 @@
                     <div class="song-in-list">
                         <span class="list-primary">{{ set.name }}</span><br>
                         <span class="list-secondary">
-                            {{ set.num_of_songs }} song{% if set.num_of_songs != 1 %}s{% endif %}
-                        </span><br>
-                        <span class="list-tertiary">
+                            {{ set.num_of_songs }} song{{ set.num_of_songs|pluralize }} &middot;
                             Created {{ set.created_at|naturaltime }}
-                            {% if set.owner == user_uuid %}
-                                by you | {% if set.is_public %}Public{% else %}Private{% endif %}
-                            {% elif set.user %}
-                                by {{ set.user.name }}
-                            {% endif %}
-                            {% if set.id in shared_set_ids %}| Shared with you{% endif %}
+                            {% if set.owner == user_uuid %}by you{% elif set.user %}by {{ set.user.name }}{% endif %}
                         </span>
+                        {% if set.owner == user_uuid %}
+                            <span class="list-tag">{% if set.is_public %}Public{% else %}Private{% endif %}</span>
+                        {% endif %}
+                        {% if set.id in shared_set_ids %}
+                            <span class="list-tag">Shared with you</span>
+                        {% endif %}
                     </div>
                 </a>
             </li>
@@ -73,32 +72,5 @@
             <li>There are no sets to show</li>
         {% endfor %}
     </ul>
-    <div class="paginator">
-        {% if sets.has_previous %}
-            <a href="?page=1">
-                <img src="{% static 'rechorder/icons/mdi-page-first.svg' %}" alt="First">
-            </a>
-            <a href="?page={{ sets.previous_page_number }}">
-                <img src="{% static 'rechorder/icons/mdi-chevron-left.svg' %}" alt="Previous">
-            </a>
-        {% else %}
-            <span class="paginator-spacer"></span>
-        {% endif %}
-
-        <span class="current">
-            Page {{ sets.number }} of {{ sets.paginator.num_pages }}
-        </span>
-
-        {% if sets.has_next %}
-            <a href="?page={{ sets.next_page_number }}">
-                <img src="{% static 'rechorder/icons/mdi-chevron-right.svg' %}" alt="Next">
-            </a>
-            <a href="?page={{ sets.paginator.num_pages }}">
-                <img src="{% static 'rechorder/icons/mdi-page-last.svg' %}" alt="Last">
-            </a>
-        {% else %}
-            <span class="paginator-spacer"></span>
-        {% endif %}
-    </div>
-
+    {% include 'rechorder/_paginator.html' with page=sets %}
 {% endblock %}

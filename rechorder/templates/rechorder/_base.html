@@ -28,10 +28,8 @@
         {% endblock %}
     </script>
 
-    {% include 'rechorder/_visual_style.html' %}
-
 </head>
-<body ontouchstart>
+<body ontouchstart class="{{ visual_style_classes }}">
     <div id="header">
         {% block header %}
         {% endblock %}

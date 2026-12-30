@@ -10,13 +10,16 @@
     {% if item.item_type == ItemInSetType.SONG %}
         <div class="list-expander">
             <a class="song-in-set-link" href="#">
-                <span class="list-primary">{{ item.song.title }}</span><br>
-                <span class="list-secondary">Sounding key: {{ item.sounding_key_index|num2chord }}</span>
+                <span class="list-primary">{{ item.song.title }}</span>
+                {# Anyone who can edit the set has the dropdown below instead #}
+                {% if not can_edit %}
+                    <br><span class="list-secondary">Sounding key: {{ item.sounding_key_index|num2chord }}</span>
+                {% endif %}
             </a>
         </div>
         {% if can_edit %}
             <div>
-                <select id="target-key_{{ item.pk }}">
+                <select id="target-key_{{ item.pk }}" title="Sounding key">
                     {% for key in keys %}
                         <option value="{{ forloop.counter0 }}">{{ key }}</option>
                     {% endfor %}

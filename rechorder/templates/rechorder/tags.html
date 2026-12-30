@@ -101,10 +101,15 @@
 {% endblock %}
 
 {% block title %}
-    <img class="img-actions right-aligned-img" src="{% static 'rechorder/icons/mdi-tag-plus-outline.svg' %}" id="btn-add-tag">
     <h1>Tags</h1>
     <br>
     <h2>Modify tags</h2>
+
+    <ul class="tab-list">
+        <li>
+            <img class="img-actions" id="btn-add-tag" title="Add a tag" alt="Add a tag" src="{% static 'rechorder/icons/mdi-tag-plus-outline.svg' %}">
+        </li>
+    </ul>
 {% endblock %}
 
 {% block content %}

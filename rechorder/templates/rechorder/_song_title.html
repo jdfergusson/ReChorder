@@ -1,6 +1,6 @@
 {% load static %}
 
-<h1 id="song-title">{{ song.title }}</h1><br>
+<h1 id="song-title">{% if link_to_song %}<a href="{% url 'song' song.pk %}">{{ song.title }}</a>{% else %}{{ song.title }}{% endif %}</h1><br>
 <h2 id="song-artist">{{ song.artist }}</h2>
 <br>
 <h3>

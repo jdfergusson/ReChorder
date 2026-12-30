@@ -1,7 +1,11 @@
+import re
+from html import unescape
+
+from django.template.loader import render_to_string
 from django.test import Client, TestCase
 from django.urls import reverse
 
-from rechorder.models import ItemInSet, Set, Song, Tag, User
+from rechorder.models import Beam, ItemInSet, Set, Song, Tag, User
 from rechorder.urls import urlpatterns
 
 # Every URL must be in exactly one of these lists. If you've added a URL and test_all_urls_are_listed is failing,
@@ -190,10 +194,162 @@ class PermissionTests(TestCase):
                     self.assertEqual(control in response.content.decode(), name in editors)
 
         for name in ('owner', 'collaborator', 'other', 'guest'):
-            self.assertContains(self.client_for(name + '-uuid').get(self.url('set')), 'id="btn-share"')
+            for page in ('set', 'song'):
+                self.assertContains(self.client_for(name + '-uuid').get(self.url(page)), 'id="btn-toggle-share"')
 
         # Everyone can still read the notes
         self.assertContains(self.client_for().get(song_in_set), 'Line 1<br>Line 2')
+        # and use the title to get to the song
+        self.assertContains(self.client_for().get(song_in_set), '<h1 id="song-title"><a href="{}">'.format(self.url('song')))
+
+
+class SettingsTests(TestCase):
+    def setUp(self):
+        self.song = Song.objects.create(title='Song', artist='Artist', original_key=3, verse_order='v1',
+                                        raw='{v1}\n[C]Hi')
+        this_set = Set.objects.create(owner='me', name='Set')
+        self.item = ItemInSet.objects.create(
+            set=this_set, song=self.song, index_in_set=0, sounding_key_index=5,
+            item_type=ItemInSet.ItemInSetType.SONG)
+        self.song_in_set_url = reverse('set.song', args=[this_set.pk, 0])
+
+    def set(self, **data):
+        response = self.client.post(reverse('settings.set'), data)
+        self.assertEqual(response.status_code, 200)
+        return response.json()
+
+    def test_pages_do_not_reset_each_others_settings(self):
+        self.set(display_style='roman', opt_line_breaks='true', hide_nav_buttons='true')
+        self.set(permitted_shapes='{"1": "on"}', device_name='Phone')
+        self.set(hide_nav_buttons='false')
+
+        session = self.client.session
+        self.assertEqual(session['chord_display_style'], 'roman')
+        self.assertTrue(session['opt_line_breaks'])
+        self.assertFalse(session['hide_nav_buttons'])
+        self.assertEqual(session['selected_chord_shapes'], [1])
+        self.assertEqual(session['device_name'], 'Phone')
+
+    def test_song_is_sent_back_with_new_settings(self):
+        data = self.set(display_style='roman', hide_section_hr='true', song_id=self.song.pk)
+        self.assertIn('block-chord roman', data['song_data']['song_html'])
+        self.assertEqual(data['visual_style_classes'], 'hide-section-hr')
+        self.assertEqual(data['song_data']['key_details']['key_index'], 3)
+
+        # In a set, it has to stay in the set's key
+        data = self.set(song_id=self.song.pk, item_in_set_id=self.item.pk)
+        self.assertEqual(data['song_data']['key_details']['key_index'], 5)
+
+        self.assertNotIn('song_data', self.set(display_style='letters'))
+
+    def test_lock_notes(self):
+        self.assertNotContains(self.client.get(self.song_in_set_url), 'class="lock-notes"')
+        self.assertEqual(self.set(lock_notes='true')['visual_style_classes'], 'lock-notes')
+        response = self.client.get(self.song_in_set_url)
+        self.assertContains(response, 'class="lock-notes"')
+        self.assertContains(response, 'id="lock-notes" checked')
+        # There aren't any notes outside of a set
+        self.assertNotContains(self.client.get(reverse('song', args=[self.song.pk])), 'id="lock-notes"')
+
+    def test_colour_sections(self):
+        # The setting's old name
+        session = self.client.session
+        session['distinguish_choruses'] = True
+        session.save()
+        self.assertEqual(self.set()['visual_style_classes'], 'colour-sections')
+
+        self.assertEqual(self.set(colour_sections='false')['visual_style_classes'], '')
+        self.assertEqual(self.set(colour_sections='true')['visual_style_classes'], 'colour-sections')
+        response = self.client.get(reverse('song', args=[self.song.pk]))
+        self.assertContains(response, 'class="colour-sections">')
+        self.assertContains(response, 'class="song-section section-v"')
+        # They're never coloured when printing
+        self.assertNotContains(self.client.get(reverse('song.print', args=[self.song.pk])), 'colour-sections')
+
+        # Text without a heading isn't a chorus, even though it's given the same code
+        for raw, order, count in (('{v1}\n[C]Hi\n\n{c1}\n[C]Ho', 'v1 c1 v1 c1', 1), ('[C]Hi', '', 0)):
+            with self.subTest(raw=raw):
+                song = Song.objects.create(title='Song', original_key=3, verse_order=order, raw=raw)
+                html = render_to_string('rechorder/_print_song.html', {'song': song, 'is_verse_order_okay': True})
+                self.assertEqual(html.count('song-section section-c"'), count)
+                if count:
+                    html = render_to_string('rechorder/_print_song.html', {
+                        'song': song, 'is_verse_order_okay': True, 'repeats': 'full'})
+                    self.assertEqual(html.count('song-section section-c"'), 2)
+
+    def test_repeats(self):
+        self.song.raw = '{v1}\n[C]Hi\n\n{c1}\n[C]Ho\n\n{v2}\n[C]Hey'
+        self.song.verse_order = 'v1 c1 v2 c1'
+        self.song.save()
+        for repeats, titles, choruses in (
+            ('hide', ['Verse 1', 'Chorus 1', 'Verse 2'], 1),
+            ('title', ['Verse 1', 'Chorus 1', 'Verse 2', 'Chorus 1'], 1),
+            ('full', ['Verse 1', 'Chorus 1', 'Verse 2', 'Chorus 1'], 2),
+            # Falls back to the default
+            ('nonsense', ['Verse 1', 'Chorus 1', 'Verse 2'], 1),
+        ):
+            with self.subTest(repeats=repeats):
+                html = self.set(repeats=repeats, song_id=self.song.pk)['song_data']['song_html']
+                self.assertEqual(re.findall(r'class="section-title.*?">(.*?)<', html), titles)
+                self.assertEqual(html.count('title-only'), 1 if repeats == 'title' else 0)
+                self.assertEqual(html.count('>Ho<'), choruses)
+
+    def test_old_full_song_order_setting_is_kept(self):
+        self.client.get(self.song_in_set_url)
+        session = self.client.session
+        del session['repeats']
+        session['display_full_song_order'] = True
+        session.save()
+        self.assertEqual(self.client.get(self.song_in_set_url).context['repeats'], 'full')
+
+    def test_words_are_not_split(self):
+        for raw, expected in (
+            ('[C]Amazing gr[F]ace how sweet', ['Amazing ', 'gr|ace ', 'how sweet']),
+            ('A[C]ma[D]zing [F]grace', ['A|ma|zing ', 'grace']),
+            ('wor[C][D]ld', ['wor||ld']),
+            ('[C]one [F]two[G] three', ['one ', 'two', ' three']),
+            ('[C][F] [G]', ['', ' ', '']),
+        ):
+            with self.subTest(raw=raw):
+                blocks = Song(raw=raw, original_key=3)._parse_small_line(raw)
+                words = []
+                for block in blocks:
+                    if block.get('joined'):
+                        words[-1] += '|' + block['lyric']
+                    else:
+                        words.append(block['lyric'])
+                self.assertEqual(words, expected)
+
+    def test_formatting_tab(self):
+        beam = Beam.objects.create(owner='them', current_item=self.item)
+        for page in (reverse('song', args=[self.song.pk]), self.song_in_set_url, reverse('slave_to', args=[beam.pk])):
+            with self.subTest(page=page):
+                response = self.client.get(page)
+                self.assertContains(response, 'id="formatting-settings"')
+                # If the switch isn't there, the setting mustn't be sent either, or it'd be overwritten
+                has_nav_buttons = page == self.song_in_set_url
+                for text in ('id="show-nav-buttons"', "'hide_nav_buttons':"):
+                    self.assertEqual(text in response.content.decode(), has_nav_buttons)
+        self.assertNotContains(self.client.get(reverse('settings')), 'id="chord-display-style"')
+
+
+class SongListTests(TestCase):
+    def test_grouped_by_letter(self):
+        for title in ('Zion', 'be Still', 'Élan', 'Abide', 'Echo', '10,000', 'Bless', "'Tis", 'Even'):
+            Song.objects.create(title=title, original_key=0, raw='{v1}\nHi')
+        Song.objects.create(title='Quiet', original_key=0, raw='{v1}\nHi', is_deleted=True)
+
+        html = self.client.get(reverse('songs')).content.decode()
+        self.assertEqual(html.count('<li class="song-li-all'), 9)
+        # The letters and titles, in the order they're on the page
+        found = re.findall(r'class="(?:song-group-letter|list-primary)">(.*?)<', html)
+        self.assertEqual([unescape(text) for text in found], [
+            '#', "'Tis", '10,000',
+            'A', 'Abide',
+            'B', 'be Still', 'Bless',
+            'E', 'Echo', 'Even', 'Élan',
+            'Z', 'Zion',
+        ])
 
 
 class SetListTests(TestCase):

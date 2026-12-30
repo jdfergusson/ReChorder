@@ -24,12 +24,6 @@
         headers: { "X-CSRFToken": '{{ csrf_token }}' },
         data: {
             'permitted_shapes': JSON.stringify(getFormData($('#shape-selection'))),
-            'display_style': $('#chord-display-style').val(),
-            'opt_line_breaks': JSON.stringify($('#opt-line-breaks').prop('checked')),
-            'display_full_song_order': JSON.stringify($('#section-disp-ord').prop('checked')),
-            'hide_section_hr': JSON.stringify($('#hide-section-hr').prop('checked')),
-            'hide_chord_highlight': JSON.stringify($('#hide-chord-highlight').prop('checked')),
-            'hide_nav_buttons': JSON.stringify($('#hide-nav-buttons').prop('checked')),
             'device_name': $('#text-device-name').val(),
         },
     });
@@ -41,19 +35,12 @@
             $(this).prop('checked', false);
         });
 
-        $('#chord-display-style').change(update);
-        $('#opt-line-breaks').click(update);
-        $('#section-disp-ord').click(update);
-        $('#hide-section-hr').click(update);
-        $('#hide-chord-highlight').click(update);
-        $('#hide-nav-buttons').click(update);
         $('#btn-device-name-save').click(update);
 
         {% for index in selected_shapes %}
             $('#check-{{ index }}').prop('checked', true);
         {% endfor %}
 
-        $('#chord-display-style').val("{{ chord_display_style }}");
         $('#text-device-name').val("{{ device_name|escapejs }}");
 
         $('#btn-download-xml').click(function() {
@@ -91,42 +78,6 @@
         </form>
     </div>
     <div class="settings-section">
-        <h1 class="section-title">Song Display Settings</h1>
-        <h2><p class="left-and-right">
-            <span>Chord display style</span>
-            <span>
-                <select id="chord-display-style" name="chord-shape-index">
-                    <option value="letters">Letters</option>
-                    <option value="nashville">Nashville</option>
-                    <option value="roman">Roman Numerals</option>
-                </select>
-            </span>
-        </p></h2>
-
-        <p>
-        <h2><p class="left-and-right">
-            <span>Optional Line Breaks</span>
-            <span>
-                <label class="toggle-switch">
-                    <input type="checkbox" id="opt-line-breaks" {% if opt_line_breaks %}checked{% endif %}>
-                    <span class="toggle-slider round"></span>
-                </label>
-            </span>
-        </p></h2>
-
-        <p>
-        <h2><p class="left-and-right">
-            <span>Show Full Song Order</span>
-            <span>
-                <label class="toggle-switch">
-                    <input type="checkbox" id="section-disp-ord" {% if display_full_song_order %}checked{% endif %}>
-                    <span class="toggle-slider round"></span>
-                </label>
-            </span>
-        </p></h2>
-    </div>
-
-    <div class="settings-section">
         <h1 class="section-title">Auto Chord Shapes</h1>
         <h2>Enabled keys</h2>
 
@@ -140,41 +91,6 @@
                 {% endfor %}
             </ul>
         </form>
-    </div>
-
-    <div class="settings-section">
-        <h1 class="section-title">Visual Style</h1>
-        <h2><p class="left-and-right">
-            <span>Hide section dividers</span>
-            <span>
-                <label class="toggle-switch">
-                    <input type="checkbox" id="hide-section-hr" {% if hide_section_hr %}checked{% endif %}>
-                    <span class="toggle-slider round"></span>
-                </label>
-            </span>
-        </p></h2>
-
-        <p>
-        <h2><p class="left-and-right">
-            <span>Hide chord highlighting</span>
-            <span>
-                <label class="toggle-switch">
-                    <input type="checkbox" id="hide-chord-highlight" {% if hide_chord_highlight %}checked{% endif %}>
-                    <span class="toggle-slider round"></span>
-                </label>
-            </span>
-        </p></h2>
-
-        <p>
-        <h2><p class="left-and-right">
-            <span>Hide nav buttons</span>
-            <span>
-                <label class="toggle-switch">
-                    <input type="checkbox" id="hide-nav-buttons" {% if hide_nav_buttons %}checked{% endif %}>
-                    <span class="toggle-slider round"></span>
-                </label>
-            </span>
-        </p></h2>
     </div>
 
     <div class="settings-section">

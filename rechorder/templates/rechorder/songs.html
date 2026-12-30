@@ -62,16 +62,11 @@
         }
     {% endif %}
 
-    function setUpAlphabetIndex() {
-        var previous = "";
-
-        $("#songlist li").each(function() {
-            var current = $(this).text()[0];
-            if (current != previous) {
-                $(this).attr("id", "first_letter_" + current);
-                previous = current;
-                $("#alphabet").append("<a href='#first_letter_" + current + "'>" + current + "</a>&nbsp;");
-            }
+    /* Hides the letters that have had all of their songs filtered out */
+    function updateLetters() {
+        $('.song-group').each(function() {
+            const has_songs = $(this).find('li').is(function() {return this.style.display != 'none';});
+            $(this).toggle(has_songs);
         });
     }
 
@@ -157,6 +152,8 @@
             $(this).show();
         });
 
+        updateLetters();
+
         /* Sort out buttons */
         $('.tag-filter-button').each(function(n, e) {
             id_parts = e.id.split('-');
@@ -221,16 +218,22 @@
         saveFilters();
     }
 
+    /* localStorage only holds strings, so the lists of tag IDs are saved as, for example, "3,12" */
+    function recallTagIds(name) {
+        const saved = localStorage.getItem(name);
+        return saved ? saved.split(',') : [];
+    }
+
     function saveFilters() {
-        localStorage.setItem('current_tag_incl_filters', current_tag_incl_filters);
-        localStorage.setItem('current_tag_excl_filters', current_tag_excl_filters);
+        localStorage.setItem('current_tag_incl_filters', current_tag_incl_filters.join(','));
+        localStorage.setItem('current_tag_excl_filters', current_tag_excl_filters.join(','));
         localStorage.setItem('current_key_filter', current_key_filter);
         localStorage.setItem('filter_text', $("#filtertext").val());
     }
 
     function recallFilters() {
-        current_tag_incl_filters = localStorage.getItem('current_tag_incl_filters') || [];
-        current_tag_excl_filters = localStorage.getItem('current_tag_excl_filters') || [];
+        current_tag_incl_filters = recallTagIds('current_tag_incl_filters');
+        current_tag_excl_filters = recallTagIds('current_tag_excl_filters');
         current_key_filter = localStorage.getItem('current_key_filter') || -1;
         $("#filtertext").val(localStorage.getItem('filter_text') || "");
         
@@ -252,8 +255,6 @@
             applyFilters(); 
             saveFilters();
         });
-
-        setUpAlphabetIndex();
 
         $('.key-filter-button').click(changeKeyFilter);
 
@@ -285,24 +286,27 @@
 {% endblock %}
 
 {% block title %}
-
-    {% if user %}
-        <a href="{% url 'song.create' %}">
-            <img class="img-actions right-aligned-img" src="{% static 'rechorder/icons/mdi-file-plus-outline.svg' %}">
-        </a>
-    {% endif %}
-    {% if user.is_admin %}
-        <a href="{% url 'songs.deleted' %}" title="Deleted songs">
-            <img class="img-actions right-aligned-img" src="{% static 'rechorder/icons/mdi-delete-outline.svg' %}" alt="Deleted songs">
-        </a>
-    {% endif %}
-
     <h1>Songs</h1><br>
 
     <ul class="tab-list">
         <li>
-            <img class="img-actions" id="btn-toggle-filters" src="{% static 'rechorder/icons/mdi-filter-outline.svg' %}">
+            <img class="img-actions" id="btn-toggle-filters" src="{% static 'rechorder/icons/mdi-magnify.svg' %}">
         </li>
+        {# These aren't tabs. The first is the furthest right. #}
+        {% if user %}
+            <li class="tab-list-right">
+                <a href="{% url 'song.create' %}" title="Add a song">
+                    <img class="img-actions" src="{% static 'rechorder/icons/mdi-file-plus-outline.svg' %}" alt="Add a song">
+                </a>
+            </li>
+        {% endif %}
+        {% if user.is_admin %}
+            <li class="tab-list-right">
+                <a href="{% url 'songs.deleted' %}" title="Deleted songs">
+                    <img class="img-actions" src="{% static 'rechorder/icons/mdi-file-restore-outline.svg' %}" alt="Deleted songs">
+                </a>
+            </li>
+        {% endif %}
     </ul>
 
     <div class="tab-container" id="filters" hidden>
@@ -348,8 +352,13 @@
 
 {% block content %}
 
-    <ul id="songlist" class="main-content-list">
-        {% for song in songs %}
+    {% regroup songs by list_letter as song_groups %}
+    <div id="songlist">
+    {% for group in song_groups %}
+    <div class="song-group">
+    <div class="song-group-letter">{{ group.grouper }}</div>
+    <ul class="main-content-list">
+        {% for song in group.list %}
         <li class="song-li-all {% for tag in song.tags.all %}song-tagged-{{tag.id}} {% endfor %} song-key-{{ song.original_key }}">
             <div class="song-list-song-container" id="song-{{ song.id }}">
                 <div class="song-list-song-details">
@@ -357,9 +366,11 @@
                     <a href="{% url 'song' song.id %}">
                         <div class="song-in-list">
                             <span class="list-primary">{{ song }}</span><br>
-                            <span class="list-secondary">{{ song.artist }}</span>
-                            <span class="song-key-index" style="display: none">{{ song.original_key }}</span><br>
-                            <span class="list-secondary list-tags">{{ song.tags.all|join:'; ' }}</span>
+                            <span class="list-secondary">{{ song.artist|default:"" }}</span>
+                            <span class="song-key-index" style="display: none">{{ song.original_key }}</span>
+                            {% for tag in song.tags.all %}
+                                <span class="list-tag">{{ tag.name }}</span>
+                            {% endfor %}
                         </div>
                     </a>
                 </div>
@@ -387,4 +398,7 @@
         </li>
         {% endfor %}
     </ul>
+    </div>
+    {% endfor %}
+    </div>
 {% endblock %}

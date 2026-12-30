@@ -1,0 +1,199 @@
+{# Requires song, item_in_set (if it's in a set), and for _transposer.html to be on the page too #}
+{# Set has_nav_buttons if the page has the previous/next buttons and the notes #}
+
+<script type="text/javascript">
+    function saveFormatting() {
+        $.ajax({
+            url: '{% url 'settings.set' %}',
+            type: 'POST',
+            headers: { "X-CSRFToken": '{{ csrf_token }}' },
+            data: {
+                'display_style': $('#chord-display-style .tran-selected').data('style'),
+                'opt_line_breaks': JSON.stringify($('#opt-line-breaks').prop('checked')),
+                'repeats': $('#repeats .tran-selected').data('repeats'),
+                'colour_sections': JSON.stringify($('#colour-sections').prop('checked')),
+                /* These are stored as whether to hide things, but the switches are whether to show them */
+                'hide_section_hr': JSON.stringify(!$('#show-section-hr').prop('checked')),
+                'hide_chord_highlight': JSON.stringify(!$('#show-chord-highlight').prop('checked')),
+                {% if has_nav_buttons %}
+                    'hide_nav_buttons': JSON.stringify(!$('#show-nav-buttons').prop('checked')),
+                    'lock_notes': JSON.stringify($('#lock-notes').prop('checked')),
+                {% endif %}
+                'song_id': "{{ song.pk }}",
+                {% if item_in_set %}
+                    'item_in_set_id': "{{ item_in_set.pk }}",
+                {% endif %}
+            },
+            success: function(data) {
+                $('body').attr('class', data.visual_style_classes);
+                updateSong(data.song_data);
+            },
+        });
+    }
+
+    $(function() {
+        $('#chord-display-style button, #repeats button').click(function() {
+            $(this).addClass('tran-selected').siblings().removeClass('tran-selected');
+            saveFormatting();
+        });
+        /* The others are saved on the device instead */
+        $('#formatting-settings input').not('#auto-size, #show-chords').change(saveFormatting);
+    });
+</script>
+
+{% load static %}
+
+<div class="centred-div" id="formatting-settings">
+    <p class="left-and-right">
+        <span>Auto-sizing</span>
+        <label class="toggle-switch">
+            <input type="checkbox" id="auto-size">
+            <span class="toggle-slider round"></span>
+        </label>
+    </p>
+    <p class="left-and-right">
+        <span>Show chords</span>
+        <label class="toggle-switch">
+            <input type="checkbox" id="show-chords">
+            <span class="toggle-slider round"></span>
+        </label>
+    </p>
+    <div class="formatting-row">
+        <h2>Chord style</h2>
+        <div class="resizer-buttons" id="chord-display-style">
+            <button type="button" title="Letters" data-style="letters"
+                    class="text-btn{% if chord_display_style == 'letters' %} tran-selected{% endif %}">F</button>
+            <button type="button" title="Nashville" data-style="nashville"
+                    class="text-btn{% if chord_display_style == 'nashville' %} tran-selected{% endif %}">4</button>
+            <button type="button" title="Roman numerals" data-style="roman"
+                    class="text-btn roman{% if chord_display_style == 'roman' %} tran-selected{% endif %}">IV</button>
+        </div>
+    </div>
+    <div class="formatting-row">
+        <h2>Repeats</h2>
+        <div class="resizer-buttons" id="repeats">
+            <button type="button" title="Show each section once" data-repeats="hide"
+                    class="img-btn-header{% if repeats == 'hide' %} tran-selected{% endif %}">
+                <img src="{% static 'rechorder/icons/text-off.svg' %}" alt="Hide"></button>
+            <button type="button" title="Show the whole song, but only the titles of repeated sections" data-repeats="title"
+                    class="img-btn-header{% if repeats == 'title' %} tran-selected{% endif %}">
+                <img src="{% static 'rechorder/icons/mdi-text-short.svg' %}" alt="Title only"></button>
+            <button type="button" title="Show the whole song, with every section in full" data-repeats="full"
+                    class="img-btn-header{% if repeats == 'full' %} tran-selected{% endif %}">
+                <img src="{% static 'rechorder/icons/mdi-text-long.svg' %}" alt="In full"></button>
+        </div>
+    </div>
+
+    {# The rest is folded away to begin with, so that there's room to see the song below on a phone #}
+    {# font-resize.js shows either the auto-sizing settings or the text size, depending on whether auto-sizing's on #}
+    <details id="auto-size-settings">
+    <summary>
+        <h2>Auto-sizing settings</h2>
+        <img src="{% static 'rechorder/icons/mdi-chevron-right.svg' %}" alt="">
+    </summary>
+    <div class="formatting-row">
+        <h2>Minimum font size</h2>
+        <div class="resizer-buttons auto-limit" id="auto-min-size" data-default="12" data-min="8">
+            <button type="button" title="Smaller minimum" class="text-btn" data-change="-1">&minus;</button>
+            <span class="text-btn spinner-value"></span>
+            <button type="button" title="Larger minimum" class="text-btn" data-change="1">+</button>
+        </div>
+    </div>
+    <div class="formatting-row">
+        <h2>Maximum font size</h2>
+        <div class="resizer-buttons auto-limit" id="auto-max-size" data-default="20" data-max="48">
+            <button type="button" title="Smaller maximum" class="text-btn" data-change="-1">&minus;</button>
+            <span class="text-btn spinner-value"></span>
+            <button type="button" title="Larger maximum" class="text-btn" data-change="1">+</button>
+        </div>
+    </div>
+    <div class="formatting-row">
+        <h2>Maximum columns</h2>
+        <div class="resizer-buttons auto-limit" id="auto-max-columns" data-default="4" data-min="1" data-max="4">
+            <button type="button" title="Fewer columns" class="text-btn" data-change="-1">&minus;</button>
+            <span class="text-btn spinner-value"></span>
+            <button type="button" title="More columns" class="text-btn" data-change="1">+</button>
+        </div>
+    </div>
+    </details>
+
+    <details id="text-size-settings">
+    <summary>
+        <h2>Text size</h2>
+        <img src="{% static 'rechorder/icons/mdi-chevron-right.svg' %}" alt="">
+    </summary>
+    {% include 'rechorder/_font_resizer.html' %}
+    {% include 'rechorder/_columns.html' with storage_name='song-columns' %}
+    </details>
+
+    <details>
+    <summary>
+        <h2>Display</h2>
+        <img src="{% static 'rechorder/icons/mdi-chevron-right.svg' %}" alt="">
+    </summary>
+    <p class="left-and-right">
+        <span>Chord highlighting</span>
+        <label class="toggle-switch">
+            <input type="checkbox" id="show-chord-highlight" {% if not hide_chord_highlight %}checked{% endif %}>
+            <span class="toggle-slider round"></span>
+        </label>
+    </p>
+    <p class="left-and-right">
+        <span>Colour sections</span>
+        <label class="toggle-switch">
+            <input type="checkbox" id="colour-sections" {% if colour_sections %}checked{% endif %}>
+            <span class="toggle-slider round"></span>
+        </label>
+    </p>
+    {% if has_nav_buttons %}
+    <p class="left-and-right">
+        <span>Nav buttons</span>
+        <label class="toggle-switch">
+            <input type="checkbox" id="show-nav-buttons" {% if not hide_nav_buttons %}checked{% endif %}>
+            <span class="toggle-slider round"></span>
+        </label>
+    </p>
+    <p class="left-and-right">
+        <span>Lock notes</span>
+        <label class="toggle-switch">
+            <input type="checkbox" id="lock-notes" {% if lock_notes %}checked{% endif %}>
+            <span class="toggle-slider round"></span>
+        </label>
+    </p>
+    {% endif %}
+    <p class="left-and-right">
+        <span>Section dividers</span>
+        <label class="toggle-switch">
+            <input type="checkbox" id="show-section-hr" {% if not hide_section_hr %}checked{% endif %}>
+            <span class="toggle-slider round"></span>
+        </label>
+    </p>
+    <p class="left-and-right">
+        <span>Optional line breaks</span>
+        <label class="toggle-switch">
+            <input type="checkbox" id="opt-line-breaks" {% if opt_line_breaks %}checked{% endif %}>
+            <span class="toggle-slider round"></span>
+        </label>
+    </p>
+    </details>
+</div>
+
+<script type="text/javascript">
+    /* Saved on the device, like the font sizes and columns */
+    $('#auto-size').prop('checked', localStorage.getItem('auto-size') == 'true').change(function() {
+        localStorage.setItem('auto-size', this.checked);
+        fsGo();
+    });
+    let fittedWidth;
+    $(window).on('load resize', function() {
+        /* Wait for the page's own setup. Only the width matters, as phones' address bars and keyboards change the height. */
+        $(function() {
+            if (fittedWidth == window.innerWidth) return;
+            fittedWidth = window.innerWidth;
+            fsGo();
+            {% if item_in_set %}
+                if ($('#auto-size').prop('checked')) window.scrollTo(0, $('#song').offset().top - getFixedHeight());
+            {% endif %}
+        });
+    });
+</script>

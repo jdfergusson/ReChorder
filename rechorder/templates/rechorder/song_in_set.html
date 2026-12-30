@@ -26,9 +26,9 @@
             $('#btn-toggle-transposer').removeClass('img-action-selected');
         }
 
-        if (tab != 'font-resizer') {
-            $('#font-resizer').hide();
-            $('#btn-toggle-font-resizer').removeClass('img-action-selected');
+        if (tab != 'formatting') {
+            $('#formatting').hide();
+            $('#btn-toggle-formatting').removeClass('img-action-selected');
         }
 
         if (tab != 'beam-settings') {
@@ -49,8 +49,8 @@
         $('#transposer').hide();
         $('#btn-toggle-transposer').click(function() {toggleTab('transposer');});
 
-        $('#font-resizer').hide();
-        $('#btn-toggle-font-resizer').click(function() {toggleTab('font-resizer');});
+        $('#formatting').hide();
+        $('#btn-toggle-formatting').click(function() {toggleTab('formatting');});
 
         $('#beam-settings').hide();
         $('#btn-toggle-beam-settings').click(function() {toggleTab('beam-settings');});
@@ -67,12 +67,6 @@
 {% endblock %}
 
 {% block title %}
-{% if user and item_in_set.item_type == ItemInSetType.SONG %}
-     <a href="{% url 'song' song.id %}">
-        <img class="img-btn right-aligned-img"
-             src="{% static 'rechorder/icons/mdi-pencil-outline.svg' %}">
-    </a>
-{% endif %}
 <h2>
     <a href="{% url 'sets' %}">Sets</a>
     &#8594;
@@ -81,9 +75,8 @@
     {{ current_index|add:'1' }} of {{ set_length }}
 </h2><br>
 {% if item_in_set.item_type == ItemInSetType.SONG %}
-    <div id="song-title-container">
-        {% include 'rechorder/_song_title.html' %}
-    </div>
+    {# Not in #song-title-container, as updateSong() would replace it with one without the link #}
+    {% include 'rechorder/_song_title.html' with link_to_song=True %}
 {% elif item_in_set.item_type == ItemInSetType.TEXT %}
     <h1 class="text-item-title">{{ item_in_set.title }}</h1>
 {% endif %}
@@ -93,7 +86,7 @@
         <li><img class="img-actions"
                     id="btn-toggle-transposer" src="{% static 'rechorder/icons/mdi-music-accidental-natural.svg' %}">
         </li><li>
-            <img class='img-actions' id="btn-toggle-font-resizer" src="{% static 'rechorder/icons/mdi-format-font.svg' %}">
+            <img class='img-actions' id="btn-toggle-formatting" src="{% static 'rechorder/icons/mdi-paintbrush-outline.svg' %}">
         </li>
     {% endif %}
     {% if can_edit %}<li>
@@ -106,8 +99,8 @@
     <div class="tab-container" id="transposer" hidden>
         {% include 'rechorder/_transposer.html' with sk_editable='false' set_id=set.id %}
     </div>
-    <div class="tab-container" id="font-resizer" hidden>
-        {% include 'rechorder/_font_resizer.html' %}
+    <div class="tab-container" id="formatting" hidden>
+        {% include 'rechorder/_formatting.html' with has_nav_buttons=True %}
     </div>
 {% endif %}
 <div class="tab-container" id="beam-settings" hidden>
@@ -133,7 +126,7 @@
 
 {% if item_in_set.item_type == ItemInSetType.SONG %}
 
-    <span id="song">
+    <span id="song" class="song-columns">
         {% include 'rechorder/_print_song.html' %}
     </span>
 {% endif %}

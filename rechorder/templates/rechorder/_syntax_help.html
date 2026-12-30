@@ -1,17 +1,10 @@
-<script type="text/javascript">
+{% load static %}
 
-    $(function() {
-        $('#btn-syntax-help').click(function() {
-            $('#syntax-help').toggle()
-            $('#btn-syntax-help').toggleClass('btn-successful');
-        });
-    });
-</script>
-
-<p>
-    <button id="btn-syntax-help">Syntax Help</button>
-</p>
-<div id="syntax-help" hidden>
+<details id="syntax-help">
+    <summary>
+        <h2>Syntax help</h2>
+        <img src="{% static 'rechorder/icons/mdi-chevron-right.svg' %}" alt="">
+    </summary>
 
     <h1>Verses/Sections</h1>
     <p>
@@ -46,7 +39,8 @@
     <p>
         The exclamation mark at the end of the section name
         tells the system that this section should <i>not</i> be
-        included when exporting lyrics to OpenLP. For example an introduction that
+        included when exporting lyrics to OpenLP, or shown when
+        chords are hidden. For example an introduction that
         contains no lyrics, followed by a verse, might look like this:
         <div class="code-block">
             <b>{i!}</b><br>
@@ -105,7 +99,7 @@
             [C]All [G/B]I [Am]once [F]held [C]dear, \built my [F]life [G]up[C]on,<br>
             All [G/B]this [Am]world [F]re[C]veres \and [Am]wars to [G]own;
         </div>
-        The settings page allows you to change whether the optional line breaks are used or not. The optional line breaks
+        The formatting tab on a song allows you to change whether the optional line breaks are used or not. The optional line breaks
         are <i>always</i> used in the OpenLP export of a song.
     </p>
 
@@ -123,4 +117,4 @@
             [A]As I walk from earth in[B]to eternity [C#m]<br>
         </div>
     </p>
-</div>
+</details>

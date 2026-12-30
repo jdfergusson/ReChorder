@@ -1,0 +1,31 @@
+{% load static %}
+
+{# Requires page, which is the page of things being shown #}
+
+<div class="paginator">
+    {% if page.has_previous %}
+        <a href="?page=1">
+            <img src="{% static 'rechorder/icons/mdi-page-first.svg' %}" alt="First">
+        </a>
+        <a href="?page={{ page.previous_page_number }}">
+            <img src="{% static 'rechorder/icons/mdi-chevron-left.svg' %}" alt="Previous">
+        </a>
+    {% else %}
+        <span class="paginator-spacer"></span>
+    {% endif %}
+
+    <span class="current">
+        Page {{ page.number }} of {{ page.paginator.num_pages }}
+    </span>
+
+    {% if page.has_next %}
+        <a href="?page={{ page.next_page_number }}">
+            <img src="{% static 'rechorder/icons/mdi-chevron-right.svg' %}" alt="Next">
+        </a>
+        <a href="?page={{ page.paginator.num_pages }}">
+            <img src="{% static 'rechorder/icons/mdi-page-last.svg' %}" alt="Last">
+        </a>
+    {% else %}
+        <span class="paginator-spacer"></span>
+    {% endif %}
+</div>

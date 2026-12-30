@@ -33,25 +33,8 @@
     {% endif %}
 
     function toggleTab(tab) {
-        if (tab != 'transposer') {
-            $('#transposer').hide();
-            $('#btn-toggle-transposer').removeClass('img-action-selected');
-        }
-
-        if (tab != 'editor') {
-            $('#editor').hide();
-            $('#btn-toggle-editor').removeClass('img-action-selected');
-        }
-
-        if (tab != 'adder') {
-            $('#adder').hide();
-            $('#btn-toggle-adder').removeClass('img-action-selected');
-        }
-
-        if (tab != 'font-resizer') {
-            $('#font-resizer').hide();
-            $('#btn-toggle-font-resizer').removeClass('img-action-selected');
-        }
+        $('.tab-container').not('#' + tab).hide();
+        $('.tab-list img').not('#btn-toggle-' + tab).removeClass('img-action-selected');
 
         $('#' + tab).toggle();
         $('#btn-toggle-' + tab).toggleClass('img-action-selected');
@@ -67,8 +50,10 @@
         $('#transposer').hide();
         $('#btn-toggle-transposer').click(function() {toggleTab('transposer');});
 
-        $('#font-resizer').hide();
-        $('#btn-toggle-font-resizer').click(function() {toggleTab('font-resizer');});
+        $('#formatting').hide();
+        $('#btn-toggle-formatting').click(function() {toggleTab('formatting');});
+
+        $('#btn-toggle-share').click(function() {toggleTab('share');});
 
         $('#btn-song-add-to-set').click(function() {addSongToSet(false);});
         $('#btn-song-add-and-go').click(function() {addSongToSet(true);});
@@ -85,15 +70,6 @@
 {% endblock %}
 
 {% block title %}
-    {% if not song.is_deleted %}
-    <a href="{% url 'song.print' song.id %}">
-        <img class="img-btn right-aligned-img"
-             src="{% static 'rechorder/icons/mdi-printer.svg' %}">
-    </a>
-    {% endif %}
-    <img class="img-btn right-aligned-img" id="btn-share"
-         src="{% static 'rechorder/icons/mdi-share-outline.svg' %}">
-
     {% if song.is_deleted %}
     {# _song_title.html needs the transposer to fill in the key details, so just show the basics #}
     <h1 id="song-title">{{ song.title }}</h1><br>
@@ -109,11 +85,22 @@
         </li><li><img class="img-actions"
                     id="btn-toggle-transposer" src="{% static 'rechorder/icons/mdi-music-accidental-natural.svg' %}">
         </li><li>
-            <img class='img-actions' id="btn-toggle-font-resizer" src="{% static 'rechorder/icons/mdi-format-font.svg' %}">
+            <img class='img-actions' id="btn-toggle-formatting" src="{% static 'rechorder/icons/mdi-paintbrush-outline.svg' %}">
         </li>{% if user %}<li>
             <img class='img-actions' id="btn-toggle-editor" src="{% static 'rechorder/icons/mdi-pencil-outline.svg' %}">
-        </li>{% endif %}
+        </li>{% endif %}<li>
+            <img class="img-actions" id="btn-toggle-share" title="Share or print" src="{% static 'rechorder/icons/mdi-share-outline.svg' %}">
+        </li>
     </ul>
+
+    <div class="tab-container" id="share" hidden>
+        <div class="centred-div">
+            {% include 'rechorder/_share.html' with has_lyrics_only=True %}
+            <form action="{% url 'song.print' song.id %}">
+                <button><img src="{% static 'rechorder/icons/mdi-printer.svg' %}" alt="">Print this song</button>
+            </form>
+        </div>
+    </div>
 
     <div class="tab-container" id="adder" hidden>
         <div class="centred-div">
@@ -155,8 +142,8 @@
     </div>
     {% endif %}
 
-    <div class="tab-container" id="font-resizer" hidden>
-    {% include 'rechorder/_font_resizer.html' %}
+    <div class="tab-container" id="formatting" hidden>
+        {% include 'rechorder/_formatting.html' %}
     </div>
     {% endif %}
 {% endblock %}
@@ -172,9 +159,8 @@
             {% endif %}
         </div>
     {% else %}
-        <div id="song">
+        <div id="song" class="song-columns">
             {% include 'rechorder/_print_song.html' %}
         </div>
     {% endif %}
-    {% include 'rechorder/_share_modal.html' %}
 {% endblock %}

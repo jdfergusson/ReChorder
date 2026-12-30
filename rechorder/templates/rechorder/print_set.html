@@ -19,10 +19,9 @@
         });
     </script>
 
-    {% include 'rechorder/_visual_style.html' %}
-
 </head>
-<body>
+{# The sections are never coloured when printing #}
+<body class="{{ visual_style_classes|cut:'colour-sections' }}">
 
     <div class="no-print">
         <a href="javascript:history.back()">Back</a><br>
@@ -37,6 +36,16 @@
 
         <div>
             {% include 'rechorder/_font_resizer.html' %}
+            <div class="centred-div" id="formatting-settings">
+                <p class="left-and-right">
+                    <span>Show chords</span>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="show-chords">
+                        <span class="toggle-slider round"></span>
+                    </label>
+                </p>
+                {% include 'rechorder/_columns.html' with storage_name='print-columns' %}
+            </div>
         </div>
 
         <hr class="no-print" />
@@ -63,7 +72,7 @@
         <br>
     {% endif %}
 
-    <span id="song">
+    <span class="song-columns">
         {% include 'rechorder/_print_song.html' with song=song_details.song is_verse_order_okay=True %}
     </span>
     <p style="page-break-after: always"></p>
