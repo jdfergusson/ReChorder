@@ -4,8 +4,9 @@ from html import unescape
 from django.template.loader import render_to_string
 from django.test import Client, TestCase
 from django.urls import reverse
+from django.utils import timezone
 
-from rechorder.models import Beam, ItemInSet, Set, Song, Tag, User
+from rechorder.models import Beam, ItemInSet, Set, Song, SongRevision, Tag, User
 from rechorder.urls import urlpatterns
 
 # Every URL must be in exactly one of these lists. If you've added a URL and test_all_urls_are_listed is failing,
@@ -24,7 +25,7 @@ PUBLIC = {
 
 # @_user_required
 USERS_ONLY = {
-    'song.create', 'song.update', 'song.delete',
+    'song.create', 'song.update', 'song.delete', 'song.history', 'song.revert',
     'set.new', 'set.duplicate',
 }
 
@@ -41,7 +42,7 @@ SET_OWNER_ONLY = {'set.delete', 'set.add_collaborator', 'set.remove_collaborator
 ADMINS_ONLY = {'songs.deleted', 'song.restore', 'tags', 'tag.create', 'tag.delete', '_upload'}
 
 # These show a page on GET, so can't be POST only
-ALLOW_GET = {'song.create', 'songs.deleted', 'tags', '_upload'}
+ALLOW_GET = {'song.create', 'song.history', 'songs.deleted', 'tags', '_upload'}
 
 
 class PermissionTests(TestCase):
@@ -52,6 +53,7 @@ class PermissionTests(TestCase):
         self.admin = User.objects.create(uuid='admin-uuid', name='admin', password='x', is_admin=True)
 
         self.song = Song.objects.create(title='Song', artist='Artist', original_key=0, verse_order='v1', raw='{v1}\nHi')
+        self.song.record_revision(SongRevision.Action.CREATED, self.owner)
         self.tag = Tag.objects.create(name='Tag')
         self.set = Set.objects.create(owner=self.owner.uuid, name='Set')
         self.set.collaborators.add(self.collaborator)
@@ -77,6 +79,7 @@ class PermissionTests(TestCase):
                     'song_id': self.song.pk,
                     'set_id': self.set.pk,
                     'item_in_set_id': self.item.pk,
+                    'revision_id': self.song.revisions.first().pk,
                 }
                 return reverse(name, kwargs={k: ids[k] for k in pattern.pattern.regex.groupindex})
 
@@ -103,7 +106,7 @@ class PermissionTests(TestCase):
         return client.post(self.url(name), self.post_data(name), headers={'X-Requested-With': 'XMLHttpRequest'})
 
     def snapshot(self):
-        models = (Song, Set, ItemInSet, Tag, Set.collaborators.through, Song.tags.through)
+        models = (Song, SongRevision, Set, ItemInSet, Tag, Set.collaborators.through, Song.tags.through)
         return [list(model.objects.order_by('pk').values()) for model in models]
 
     def assert_rejected(self, client, names, status):
@@ -201,6 +204,162 @@ class PermissionTests(TestCase):
         self.assertContains(self.client_for().get(song_in_set), 'Line 1<br>Line 2')
         # and use the title to get to the song
         self.assertContains(self.client_for().get(song_in_set), '<h1 id="song-title"><a href="{}">'.format(self.url('song')))
+
+
+class SongHistoryTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create(uuid='user-uuid', name='someone', password='x', is_admin=True)
+        session = self.client.session
+        session['user_uuid'] = self.user.uuid
+        session.save()
+
+        self.fast = Tag.objects.create(name='Fast')
+        self.slow = Tag.objects.create(name='Slow')
+        self.data = {'title': 'Song', 'artist': 'Artist', 'original_key': 0, 'key_notes': '', 'verse_order': 'v1',
+                     'content': '{v1}\nOne\nTwo', 'ccli_number': '123', 'tags[]': [self.fast.pk]}
+        self.client.post(reverse('song.create'), self.data)
+        self.song = Song.objects.get()
+
+    def post(self, name, *args, **data):
+        return self.client.post(reverse(name, args=[self.song.pk, *args]), data)
+
+    def edit(self, **changes):
+        self.assertEqual(self.post('song.update', **{**self.data, **changes}).status_code, 200)
+
+    def history(self):
+        return self.client.get(reverse('song.history', args=[self.song.pk]))
+
+    def actions(self):
+        return [SongRevision.Action(action).name for action in
+                self.song.revisions.order_by('pk').values_list('action', flat=True)]
+
+    def test_changes_are_recorded(self):
+        self.edit(title='New title')
+        self.post('song.delete')
+        self.post('song.restore')
+        self.assertEqual(self.actions(), ['CREATED', 'EDITED', 'DELETED', 'UNDELETED'])
+        self.assertEqual({revision.user for revision in self.song.revisions.all()}, {self.user})
+
+    def test_saves_without_changes_are_not_recorded(self):
+        self.edit()
+        self.assertEqual(self.actions(), ['CREATED'])
+        self.edit(**{'tags[]': [self.slow.pk]})
+        self.assertEqual(self.actions(), ['CREATED', 'EDITED'])
+
+    def test_close_edits_are_condensed(self):
+        self.edit(title='First')
+        self.edit(title='Second')
+        self.assertEqual(list(self.song.revisions.order_by('pk').values_list('title', flat=True)), ['Song', 'Second'])
+
+        # The time limit's from the first edit, not the latest one
+        self.song.revisions.update(created_at=timezone.now() - SongRevision.CONDENSE_WINDOW)
+        self.edit(title='Third')
+        self.assertEqual(self.actions(), ['CREATED', 'EDITED', 'EDITED'])
+
+    def test_undoing_a_close_edit_removes_it(self):
+        self.edit(title='Mistake')
+        self.edit()
+        self.assertEqual(self.actions(), ['CREATED'])
+
+    def test_other_edits_are_not_condensed(self):
+        self.edit(title='First')
+        self.song.revisions.update(user=User.objects.create(uuid='other-uuid', name='other', password='x'))
+        self.edit(title='Second')
+        self.assertEqual(self.actions(), ['CREATED', 'EDITED', 'EDITED'])
+
+        # Only edits are combined, so going back to a version always shows up
+        self.post('song.revert', self.song.revisions.get(title='First').pk)
+        self.edit(title='Third')
+        self.assertEqual(self.actions(), ['CREATED', 'EDITED', 'EDITED', 'REVERTED', 'EDITED'])
+
+    def test_edits_by_unknown_people_are_not_condensed(self):
+        for title in ('First', 'Second'):
+            self.song.title = title
+            self.song.save()
+            self.song.record_revision(SongRevision.Action.EDITED, None)
+        self.assertEqual(self.actions(), ['CREATED', 'EDITED', 'EDITED'])
+
+    def test_oldest_revisions_are_deleted(self):
+        other = Song.objects.create(title='Other', artist='Artist', original_key=0, raw='')
+        other.record_revision(SongRevision.Action.CREATED, None)
+
+        # With the one from creating the song, this is one too many
+        for i in range(SongRevision.MAX_PER_SONG):
+            self.song.title = str(i)
+            self.song.save()
+            # Edits by unknown people aren't condensed
+            self.song.record_revision(SongRevision.Action.EDITED, None)
+
+        titles = list(self.song.revisions.order_by('pk').values_list('title', flat=True))
+        self.assertEqual(titles, [str(i) for i in range(SongRevision.MAX_PER_SONG)])
+        self.assertEqual(other.revisions.count(), 1)
+        self.assertEqual(self.history().status_code, 200)
+
+    def test_restoring_a_song_that_is_not_deleted(self):
+        self.post('song.restore')
+        self.assertEqual(self.actions(), ['CREATED'])
+
+    def test_line_endings_are_not_a_change(self):
+        song = Song.objects.create(title='Song', artist='Artist', original_key=0, raw='{v1}\r\nOne')
+        song.record_revision(SongRevision.Action.CREATED, None)
+        song.raw = '{v1}\nOne'
+        song.save()
+        song.record_revision(SongRevision.Action.EDITED, None)
+        self.assertEqual(song.revisions.count(), 1)
+
+    def test_revert(self):
+        original = self.song.revisions.get()
+        self.edit(title='New', artist='New', original_key=5, key_notes='New', verse_order='c', content='{c}\nNew',
+                  ccli_number='', **{'tags[]': [self.slow.pk]})
+        edited = self.song.revisions.get(action=SongRevision.Action.EDITED)
+        self.assertEqual((edited.title, edited.ccli_number, edited.tag_names), ('New', None, ['Slow']))
+
+        self.assertRedirects(self.post('song.revert', original.pk), reverse('song.history', args=[self.song.pk]))
+        self.song = Song.objects.get()
+        self.assertEqual(self.song.get_revision_content(), original.content)
+        self.assertEqual(self.actions(), ['CREATED', 'EDITED', 'REVERTED'])
+
+        # That can be undone too
+        self.post('song.revert', edited.pk)
+        self.assertEqual(Song.objects.get().get_revision_content(), edited.content)
+
+    def test_revert_with_a_deleted_tag(self):
+        original = self.song.revisions.get()
+        self.edit(**{'tags[]': [self.slow.pk]})
+        self.fast.delete()
+        self.post('song.revert', original.pk)
+        self.assertEqual(self.song.tags.count(), 0)
+        self.assertContains(self.history(), 'Fast')
+
+    def test_cannot_revert_deleted_songs_or_to_other_songs(self):
+        other = Song.objects.create(title='Other', artist='Artist', original_key=0, raw='')
+        other.record_revision(SongRevision.Action.CREATED, None)
+        self.assertEqual(self.post('song.revert', other.revisions.get().pk).status_code, 404)
+
+        original = self.song.revisions.get()
+        self.edit(title='New')
+        self.post('song.delete')
+        self.assertEqual(self.post('song.revert', original.pk).status_code, 404)
+        self.assertNotContains(self.history(), 'Go back to this version')
+
+    def test_history_page(self):
+        self.assertNotContains(self.history(), 'Go back to this version')
+        self.edit(original_key=3, content='{v1}\nOne\n<b>Three</b>')
+        response = self.history()
+        self.assertContains(response, 'Go back to this version', count=1)
+        self.assertContains(response, '<del>A</del>')
+        self.assertContains(response, '<ins>C</ins>')
+        self.assertContains(response, '<div class="diff-same">One</div><div class="diff-removed">Two</div>'
+                                      '<div class="diff-added">&lt;b&gt;Three&lt;/b&gt;</div>')
+        self.assertContains(self.client.get(self.song.get_absolute_url()), reverse('song.history', args=[self.song.pk]))
+
+    def test_skipped_lines_are_marked(self):
+        lines = [str(i) for i in range(20)]
+        old = SongRevision(raw='\n'.join(lines))
+        new = SongRevision(raw='\n'.join(['first', *lines[1:-1], 'last']))
+        changes = new.get_raw_changes(old)
+        self.assertEqual([line['type'] for line in changes],
+                         ['removed', 'added', 'same', 'same', 'gap', 'same', 'same', 'removed', 'added'])
 
 
 class SettingsTests(TestCase):

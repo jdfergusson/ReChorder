@@ -5,13 +5,15 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.utils import timezone
 from django.contrib.auth.hashers import make_password, check_password
 
+from datetime import timedelta
+from difflib import SequenceMatcher
 from xml.etree import ElementTree
 from xml.dom import minidom
 
 import re
 import unicodedata
 from .music_handler.chord import Chord
-from .music_handler.interpret import interpret_absolute_chord
+from .music_handler.interpret import KEYS, interpret_absolute_chord
 
 SECTION_NAMES = {
     'v': 'Verse',
@@ -68,6 +70,59 @@ class Song(models.Model):
         self.raw = re.sub(r"^([\s]*\n){2,}", "\n", self.raw, flags=re.MULTILINE)
 
         super().save(*args, **kwargs)
+
+    def get_revision_content(self):
+        """ Everything that a SongRevision stores about the song, as it is now """
+        content = {}
+        for name in SongRevision.SONG_FIELDS:
+            # Values straight from a form may still be strings, which wouldn't match the ones from the database
+            content[name] = self._meta.get_field(name).to_python(getattr(self, name))
+        # Uploaded songs can have Windows line endings, but the editor removes them. That's not worth showing as a change.
+        content['raw'] = re.sub(r'\r\n?', '\n', content['raw'])
+        content['tag_names'] = sorted(self.tags.values_list('name', flat=True))
+        return content
+
+    def record_revision(self, action, user):
+        """
+        Adds the song as it is now to its history. Anything that changes a song needs to call this, after saving both
+        the song and its tags. It isn't part of save(), as that doesn't know about the user or the tags.
+
+        :param action: SongRevision.Action
+        :param user: Who made the change, or None if we don't know
+        """
+        content = self.get_revision_content()
+        latest, previous = [*self.revisions.order_by('-pk')[:2], None, None][:2]
+
+        if action in (SongRevision.Action.EDITED, SongRevision.Action.REVERTED):
+            if latest is not None and latest.content == content:
+                # Someone pressed save without changing anything
+                return
+
+        if action == SongRevision.Action.EDITED and latest is not None and latest.can_condense(user):
+            if previous is not None and previous.content == content:
+                # They've undone their own edit, so there's nothing left to show
+                latest.delete()
+                return
+            # created_at stays as it was, so that a long session of editing is still split up
+            for name, value in content.items():
+                setattr(latest, name, value)
+            latest.save()
+            return
+
+        self.revisions.create(action=action, user=user, **content)
+
+        too_old = self.revisions.order_by('-pk').values_list('pk', flat=True)[SongRevision.MAX_PER_SONG:]
+        self.revisions.filter(pk__in=list(too_old)).delete()
+
+    def revert_to(self, revision, user):
+        """ Changes the song back to how it was in the revision. This is a new revision, so it can be undone. """
+        for name in SongRevision.SONG_FIELDS:
+            setattr(self, name, getattr(revision, name))
+        self.last_modified_by = user
+        self.save()
+        # Any tags that have been deleted since then are left out
+        self.tags.set(Tag.objects.filter(name__in=revision.tag_names))
+        self.record_revision(SongRevision.Action.REVERTED, user)
 
     ###########################################
     # NON-DATABASE FUNCTIONS
@@ -345,6 +400,98 @@ class Song(models.Model):
     @property
     def key(self):
         return self._key_index
+
+
+class SongRevision(models.Model):
+    """ A copy of a song, made each time it's changed. See Song.record_revision. """
+    class Action(models.IntegerChoices):
+        # Songs from before we kept a history start with one of these
+        BASELINE = 1, 'Earliest recorded version'
+        CREATED = 2, 'Created'
+        EDITED = 3, 'Edited'
+        DELETED = 4, 'Deleted'
+        UNDELETED = 5, 'Undeleted'
+        REVERTED = 6, 'Went back to an earlier version'
+
+    # Edits by the same person within this long of the first one are combined
+    CONDENSE_WINDOW = timedelta(minutes=10)
+
+    # The oldest revisions are deleted once a song has more than this
+    MAX_PER_SONG = 50
+
+    # The fields that are copied from the song. If you add one to Song that can be edited, add it here too.
+    SONG_FIELDS = ('title', 'artist', 'ccli_number', 'original_key', 'key_notes', 'verse_order', 'raw')
+
+    song = models.ForeignKey(Song, on_delete=models.CASCADE, related_name='revisions')
+    action = models.IntegerField(choices=Action.choices)
+    user = models.ForeignKey('User', null=True, on_delete=models.SET_NULL, related_name='song_revisions')
+    created_at = models.DateTimeField(default=timezone.now)
+
+    title = models.CharField(max_length=200)
+    artist = models.CharField(max_length=200, null=True)
+    ccli_number = models.IntegerField(null=True)
+    original_key = models.IntegerField()
+    key_notes = models.CharField(max_length=200, default="")
+    verse_order = models.CharField(max_length=200, default="")
+    raw = models.TextField()
+    # Names rather than links to the tags, so that they're still here if the tag's deleted
+    tag_names = JSONField(default=list)
+
+    def __str__(self):
+        return '{} ({}, {:%Y-%m-%d %H:%M})'.format(self.title, self.get_action_display(), self.created_at)
+
+    def can_condense(self, user):
+        """ Whether an edit the user's making now should be combined with this one, rather than being a new revision """
+        return (
+            self.action == self.Action.EDITED
+            # If we don't know who made them, they might not be the same person
+            and user is not None and self.user == user
+            and timezone.now() - self.created_at < self.CONDENSE_WINDOW
+        )
+
+    @property
+    def content(self):
+        """ In the same format as Song.get_revision_content """
+        return {name: getattr(self, name) for name in (*self.SONG_FIELDS, 'tag_names')}
+
+    @property
+    def details(self):
+        """ Everything but the words and chords, as (label, value to display) """
+        return [
+            ('Title', self.title),
+            ('Artist', self.artist or ''),
+            ('Tags', '; '.join(self.tag_names)),
+            ('CCLI number', '' if self.ccli_number is None else str(self.ccli_number)),
+            ('Original key', KEYS[self.original_key % 12]),
+            ('Advice on key', self.key_notes),
+            ('Verse order', self.verse_order),
+        ]
+
+    def get_detail_changes(self, previous):
+        """ The details that are different from the previous revision """
+        return [
+            {'label': label, 'old': old, 'new': new}
+            for (label, old), (_, new) in zip(previous.details, self.details) if old != new
+        ]
+
+    def get_raw_changes(self, previous):
+        """
+        The lines of the words and chords that are different from the previous revision, with a couple of lines either
+        side of them. The type of each line is 'added', 'removed', 'same', or 'gap' where some have been skipped.
+        """
+        old_lines = previous.raw.split('\n')
+        new_lines = self.raw.split('\n')
+        lines = []
+        for group in SequenceMatcher(None, old_lines, new_lines, autojunk=False).get_grouped_opcodes(2):
+            if lines:
+                lines.append({'type': 'gap', 'text': ''})
+            for tag, old_start, old_end, new_start, new_end in group:
+                if tag == 'equal':
+                    lines += [{'type': 'same', 'text': line} for line in new_lines[new_start:new_end]]
+                else:
+                    lines += [{'type': 'removed', 'text': line} for line in old_lines[old_start:old_end]]
+                    lines += [{'type': 'added', 'text': line} for line in new_lines[new_start:new_end]]
+        return lines
 
 
 class Set(models.Model):

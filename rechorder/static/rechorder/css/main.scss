@@ -979,6 +979,79 @@ input[type=image].img-btn {
 }
 
 /**********************************************************
+ * Song history
+ **********************************************************/
+
+#song-history {
+    details {
+        width: 100%;
+        /* Lets long lines wrap, rather than making the page wider */
+        min-width: 0;
+    }
+
+    p {
+        margin: 0 0 $spacing-width/2 0;
+        line-height: 1.3;
+    }
+
+    button {
+        margin: $spacing-width/2 0;
+        background-color: $col-base;
+    }
+
+    del {
+        background-color: $col-bad;
+    }
+
+    ins {
+        background-color: $col-good;
+        text-decoration: none;
+    }
+
+    /* The arrow of the version around this one is turned over, but this one might still be closed */
+    details:not([open]) > summary img {
+        transform: rotate(90deg);
+    }
+}
+
+.song-diff {
+    border: $panel-border;
+    border-radius: $small-radius;
+    padding: $spacing-width/2;
+    font-family: monospace;
+    line-height: 1.4;
+    color: $col-text-dark;
+    background-color: white;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+
+    /* The + and - mean that the colours aren't the only way to tell what's changed */
+    > div::before {
+        content: '  ';
+    }
+
+    > .diff-added {
+        background-color: $col-good;
+
+        &::before {
+            content: '+ ';
+        }
+    }
+
+    > .diff-removed {
+        background-color: $col-bad;
+
+        &::before {
+            content: '- ';
+        }
+    }
+
+    > .diff-gap::before {
+        content: '...';
+    }
+}
+
+/**********************************************************
  * Song display
  **********************************************************/
 

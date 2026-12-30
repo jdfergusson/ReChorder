@@ -240,7 +240,10 @@
             <button id="btn-editor-save" type="button">Save</button>
             <button id="btn-editor-cancel" type="button">Cancel</button>
         </div>
-        <button id="btn-editor-delete" type="button">Delete</button>
+        <div>
+            <button type="submit" form="form-song-history">History</button>
+            <button id="btn-editor-delete" type="button">Delete</button>
+        </div>
     </div>
 
     <div class="editor-feedback">
@@ -248,6 +251,9 @@
     </div>
 
 </form>
+
+{# This is out here, rather than around its button, as forms can't go inside each other #}
+<form id="form-song-history" action="{% url 'song.history' song.id %}"></form>
 
 {% include 'rechorder/_syntax_help.html' %}
  
