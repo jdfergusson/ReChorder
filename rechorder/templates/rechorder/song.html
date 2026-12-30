@@ -157,6 +157,9 @@
             {% else %}
                 If you need this song, please contact an admin to restore it
             {% endif %}
+            {% if user %}
+                <br><a href="{% url 'song.history' song.id %}">View its history</a>
+            {% endif %}
         </div>
     {% else %}
         <div id="song" class="song-columns">

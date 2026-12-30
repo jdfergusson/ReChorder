@@ -1,0 +1,75 @@
+{% extends 'rechorder/_base.html' %}
+{% load static %}
+
+{% block subtitle %}
+    History of {{ song.title }} -
+{% endblock %}
+
+{% block header %}
+    {% include 'rechorder/_header.html' with selected="songs" %}
+{% endblock %}
+
+{% block title %}
+    <h1>History of {{ song.title }}</h1>
+{% endblock %}
+
+{% block content %}
+    {% if song.is_deleted %}
+        <div class="error-box">
+            This song is deleted, so an admin needs to restore it before you can go back to an earlier version.
+        </div>
+    {% endif %}
+
+    <ul class="main-content-list" id="song-history">
+        {% for revision in revisions %}
+            <li>
+                <details {% if forloop.first %}open{% endif %}>
+                    <summary>
+                        <div>
+                            <span class="list-primary">{{ revision.get_action_display }}</span>
+                            {% if revision.is_current %}<span class="list-tag">Same as now</span>{% endif %}<br>
+                            <span class="list-secondary">
+                                {{ revision.created_at|date:"j F Y, H:i" }}{% if revision.user %} by {{ revision.user }}{% endif %}
+                            </span>
+                        </div>
+                        <img src="{% static 'rechorder/icons/mdi-chevron-right.svg' %}" alt="">
+                    </summary>
+
+                    {% for change in revision.detail_changes %}
+                        <p>
+                            {{ change.label }}:
+                            {% if change.old %}<del>{{ change.old }}</del>{% else %}(empty){% endif %}
+                            &rarr;
+                            {% if change.new %}<ins>{{ change.new }}</ins>{% else %}(empty){% endif %}
+                        </p>
+                    {% endfor %}
+
+                    {% if revision.raw_changes %}
+                        {# Whitespace shows up in here, so this all has to be on one line #}
+                        <div class="song-diff">{% for line in revision.raw_changes %}<div class="diff-{{ line.type }}">{{ line.text }}</div>{% endfor %}</div>
+                    {% endif %}
+
+                    <details {% if not revision.has_previous %}open{% endif %}>
+                        <summary>
+                            Full version
+                            <img src="{% static 'rechorder/icons/mdi-chevron-right.svg' %}" alt="">
+                        </summary>
+                        {% for label, value in revision.details %}
+                            {% if value %}<p>{{ label }}: {{ value }}</p>{% endif %}
+                        {% endfor %}
+                        <div class="song-diff">{{ revision.raw }}</div>
+                    </details>
+
+                    {% if not revision.is_current and not song.is_deleted %}
+                        <form action="{% url 'song.revert' song.id revision.id %}" method="post">
+                            {% csrf_token %}
+                            <button type="submit">Go back to this version</button>
+                        </form>
+                    {% endif %}
+                </details>
+            </li>
+        {% empty %}
+            <li>Nothing has been recorded for this song yet</li>
+        {% endfor %}
+    </ul>
+{% endblock %}

@@ -1,5 +1,5 @@
 from django.core.management.base import BaseCommand
-from ...models import Song
+from ...models import Song, SongRevision
 
 import re
 
@@ -43,3 +43,4 @@ class Command(BaseCommand):
             if options.get('forreal'):
                 song.raw = song_content
                 song.save()
+                song.record_revision(SongRevision.Action.EDITED, None)

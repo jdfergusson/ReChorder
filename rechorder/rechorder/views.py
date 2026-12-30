@@ -17,6 +17,7 @@ from django.shortcuts import (
 from django.template.loader import render_to_string
 from django.utils.text import slugify
 from django.views.decorators.http import require_POST
+from django.db import transaction
 from django.db.models import Q
 from django.db.utils import IntegrityError
 from django.db.models.functions import Lower
@@ -33,7 +34,7 @@ import zipfile
 from rechorder.music_handler.interpret import KEYS, ABSOLUTE_LOOKUP, interpret_absolute_chord, song_from_onsong_text
 
 
-from .models import Song, Set, Beam, User, ItemInSet, Tag
+from .models import Song, SongRevision, Set, Beam, User, ItemInSet, Tag
 
 
 def _get_selected_chord_shapes(request):
@@ -1024,6 +1025,7 @@ def slave_get_update_token(request, beam_id):
 
 @require_POST
 @_user_required
+@transaction.atomic
 def song_update(request, song_id):
     song = get_object_or_404(Song, pk=song_id)
 
@@ -1060,6 +1062,7 @@ def song_update(request, song_id):
                 pass
 
         song.save()
+        song.record_revision(SongRevision.Action.EDITED, song.last_modified_by)
 
         verse_order_errors = render_to_string('rechorder/_verse_order_errors.html', {'errors': song.check_verse_order})
 
@@ -1069,6 +1072,7 @@ def song_update(request, song_id):
 
 @require_POST
 @_user_required
+@transaction.atomic
 def song_delete(request, song_id):
     song = get_object_or_404(Song, pk=song_id)
     # Saving updates last_modified_at, so don't save again if it's already deleted
@@ -1076,18 +1080,56 @@ def song_delete(request, song_id):
         song.is_deleted = True
         song.last_modified_by = _get_user(request)
         song.save()
+        song.record_revision(SongRevision.Action.DELETED, song.last_modified_by)
     # TODO: We might need to worry about the integrity of the sets containing the song
     return JsonResponse({'success': True})
 
 
 @require_POST
 @_admin_required
+@transaction.atomic
 def song_restore(request, song_id):
+    """ Undeletes a song. See song_revert for going back to an earlier version of one. """
     song = get_object_or_404(Song, pk=song_id)
-    song.is_deleted = False
-    song.last_modified_by = _get_user(request)
-    song.save()
+    if song.is_deleted:
+        song.is_deleted = False
+        song.last_modified_by = _get_user(request)
+        song.save()
+        song.record_revision(SongRevision.Action.UNDELETED, song.last_modified_by)
     return redirect(reverse('songs.deleted'))
+
+
+@_user_required
+def song_history(request, song_id):
+    song = get_object_or_404(Song, pk=song_id)
+    current_content = song.get_revision_content()
+
+    revisions = list(song.revisions.select_related('user').order_by('-pk'))
+    # Each one's compared to the one before it, which is next in the list. There's nothing to compare the oldest to.
+    for revision, previous in zip(revisions, revisions[1:] + [None]):
+        revision.is_current = revision.content == current_content
+        revision.has_previous = previous is not None
+        if previous is not None:
+            revision.detail_changes = revision.get_detail_changes(previous)
+            revision.raw_changes = revision.get_raw_changes(previous)
+
+    context = {
+        'song': song,
+        'revisions': revisions,
+        **_get_base_context(request, header_link_back=reverse('song', args=[song.pk])),
+    }
+    return render(request, 'rechorder/song_history.html', context)
+
+
+@require_POST
+@_user_required
+@transaction.atomic
+def song_revert(request, song_id, revision_id):
+    # Deleted songs can't be changed until an admin has undeleted them
+    song = get_object_or_404(Song, pk=song_id, is_deleted=False)
+    revision = get_object_or_404(SongRevision, pk=revision_id, song=song)
+    song.revert_to(revision, _get_user(request))
+    return redirect(reverse('song.history', args=[song.pk]))
 
 
 def song_print(request, song_id):
@@ -1122,6 +1164,7 @@ def song_xml(request, song_id):
 
 
 @_user_required
+@transaction.atomic
 def song_create(request):
     if request.method == 'POST':
         current_user = _get_user(request)
@@ -1146,6 +1189,7 @@ def song_create(request):
                 pass
 
         song.save()
+        song.record_revision(SongRevision.Action.CREATED, current_user)
         return JsonResponse({
             'success': True,
             'new_song_url': song.get_absolute_url(),
@@ -1503,7 +1547,9 @@ def upload(request):
                         song_data = song_from_onsong_text(data)
                         if song_data is not None:
                             song = Song(created_by=current_user, last_modified_by=current_user, **song_data)
-                            song.save()
+                            with transaction.atomic():
+                                song.save()
+                                song.record_revision(SongRevision.Action.CREATED, current_user)
                             print('Added song "{}"'.format(song.title))
                     except Exception as e:
                         print('{} failed:'.format(name))
@@ -1534,7 +1580,9 @@ def upload(request):
                         verse_order=song_data['verse_order'],
                         raw=song_data['raw'],
                     )
-                    new_song.save()
+                    with transaction.atomic():
+                        new_song.save()
+                        new_song.record_revision(SongRevision.Action.CREATED, current_user)
                     print("Added new song: {}".format(new_song.title))
 
         return render(request, 'rechorder/upload.html')
