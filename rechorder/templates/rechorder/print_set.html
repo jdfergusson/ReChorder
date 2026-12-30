@@ -36,6 +36,13 @@
         <div>
             {% include 'rechorder/_font_resizer.html' %}
             <div class="centred-div" id="formatting-settings">
+                <p class="left-and-right">
+                    <span>Show chords</span>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="show-chords">
+                        <span class="toggle-slider round"></span>
+                    </label>
+                </p>
                 {% include 'rechorder/_columns.html' with storage_name='print-columns' %}
             </div>
         </div>

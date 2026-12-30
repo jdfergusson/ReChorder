@@ -8,7 +8,11 @@ function getColumnsStorageName() {
 }
 
 function getColumns() {
-    const columns = parseInt(localStorage.getItem(getColumnsStorageName())) || 1;
+    // When auto-sizing, use as many as fit with room for a typical line in each, but no more than there are sections
+    // (not counting repeats that are just a title)
+    const columns = $('#auto-size').prop('checked')
+        ? Math.min(window.innerWidth / 350 | 0, $('.song-section:visible:has(.container)').length, getAutoLimit('auto-max-columns'))
+        : parseInt(localStorage.getItem(getColumnsStorageName())) || 1;
     return Math.min(Math.max(columns, 1), COLUMNS_MAX);
 }
 

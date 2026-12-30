@@ -239,22 +239,72 @@ class SettingsTests(TestCase):
 
         self.assertNotIn('song_data', self.set(display_style='letters'))
 
-    def test_distinguish_choruses(self):
-        self.assertEqual(self.set(distinguish_choruses='false')['visual_style_classes'], '')
-        self.assertEqual(self.set(distinguish_choruses='true')['visual_style_classes'], 'distinguish-choruses')
+    def test_colour_sections(self):
+        # The setting's old name
+        session = self.client.session
+        session['distinguish_choruses'] = True
+        session.save()
+        self.assertEqual(self.set()['visual_style_classes'], 'colour-sections')
+
+        self.assertEqual(self.set(colour_sections='false')['visual_style_classes'], '')
+        self.assertEqual(self.set(colour_sections='true')['visual_style_classes'], 'colour-sections')
         for url in (reverse('song', args=[self.song.pk]), reverse('song.print', args=[self.song.pk])):
-            self.assertContains(self.client.get(url), 'class="distinguish-choruses">')
+            self.assertContains(self.client.get(url), 'class="colour-sections">')
+            self.assertContains(self.client.get(url), 'class="song-section section-v"')
 
         # Text without a heading isn't a chorus, even though it's given the same code
         for raw, order, count in (('{v1}\n[C]Hi\n\n{c1}\n[C]Ho', 'v1 c1 v1 c1', 1), ('[C]Hi', '', 0)):
             with self.subTest(raw=raw):
                 song = Song.objects.create(title='Song', original_key=3, verse_order=order, raw=raw)
                 html = render_to_string('rechorder/_print_song.html', {'song': song, 'is_verse_order_okay': True})
-                self.assertEqual(html.count('song-section chorus'), count)
+                self.assertEqual(html.count('song-section section-c"'), count)
                 if count:
                     html = render_to_string('rechorder/_print_song.html', {
-                        'song': song, 'is_verse_order_okay': True, 'display_full_song_order': True})
-                    self.assertEqual(html.count('song-section chorus'), 2)
+                        'song': song, 'is_verse_order_okay': True, 'repeats': 'full'})
+                    self.assertEqual(html.count('song-section section-c"'), 2)
+
+    def test_repeats(self):
+        self.song.raw = '{v1}\n[C]Hi\n\n{c1}\n[C]Ho\n\n{v2}\n[C]Hey'
+        self.song.verse_order = 'v1 c1 v2 c1'
+        self.song.save()
+        for repeats, titles, choruses in (
+            ('hide', ['Verse 1', 'Chorus 1', 'Verse 2'], 1),
+            ('title', ['Verse 1', 'Chorus 1', 'Verse 2', 'Chorus 1'], 1),
+            ('full', ['Verse 1', 'Chorus 1', 'Verse 2', 'Chorus 1'], 2),
+            # Falls back to the default
+            ('nonsense', ['Verse 1', 'Chorus 1', 'Verse 2'], 1),
+        ):
+            with self.subTest(repeats=repeats):
+                html = self.set(repeats=repeats, song_id=self.song.pk)['song_data']['song_html']
+                self.assertEqual(re.findall(r'class="section-title.*?">(.*?)<', html), titles)
+                self.assertEqual(html.count('title-only'), 1 if repeats == 'title' else 0)
+                self.assertEqual(html.count('>Ho<'), choruses)
+
+    def test_old_full_song_order_setting_is_kept(self):
+        self.client.get(self.song_in_set_url)
+        session = self.client.session
+        del session['repeats']
+        session['display_full_song_order'] = True
+        session.save()
+        self.assertEqual(self.client.get(self.song_in_set_url).context['repeats'], 'full')
+
+    def test_words_are_not_split(self):
+        for raw, expected in (
+            ('[C]Amazing gr[F]ace how sweet', ['Amazing ', 'gr|ace ', 'how sweet']),
+            ('A[C]ma[D]zing [F]grace', ['A|ma|zing ', 'grace']),
+            ('wor[C][D]ld', ['wor||ld']),
+            ('[C]one [F]two[G] three', ['one ', 'two', ' three']),
+            ('[C][F] [G]', ['', ' ', '']),
+        ):
+            with self.subTest(raw=raw):
+                blocks = Song(raw=raw, original_key=3)._parse_small_line(raw)
+                words = []
+                for block in blocks:
+                    if block.get('joined'):
+                        words[-1] += '|' + block['lyric']
+                    else:
+                        words.append(block['lyric'])
+                self.assertEqual(words, expected)
 
     def test_formatting_tab(self):
         beam = Beam.objects.create(owner='them', current_item=self.item)

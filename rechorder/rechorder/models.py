@@ -187,7 +187,7 @@ class Song(models.Model):
 
         :param search: Regex search to use to extract the details
         :return: (
-            Section title, e.g. "Verse 2:",
+            Section title, e.g. "Verse 2",
             Details of the section
         )
         '''
@@ -209,7 +209,7 @@ class Song(models.Model):
             '{} {}'.format(
                 SECTION_NAMES.get(section_code, 'Section'),
                 number,
-            ).strip() + ':',
+            ).strip(),
             details,
         )
 
@@ -284,7 +284,20 @@ class Song(models.Model):
             # The spaces matter, as they keep the chords apart. The CSS for .block-lyric stops them being collapsed.
             lyric = lyric.replace('\n', '')
             blocks.append({'chord': Chord(chord, self, self._display_style), 'lyric': lyric})
-        return blocks
+
+        # Where a chord's in the middle of a word, mark the block as joined to the one before, so that they stay on the
+        # same line. The rest of the lyrics on either side are split off into their own blocks, so they can still wrap.
+        lyrics = [block['lyric'] for block in blocks]
+        joined = [bool(''.join(lyrics[:i])[-1:].strip() and ''.join(lyrics[i:])[:1].strip())
+                  for i in range(len(blocks) + 1)]
+        split_blocks = []
+        for i, block in enumerate(blocks):
+            parts = re.split(r'(?<=\s)(?=\S)', block['lyric'], maxsplit=1) if joined[i] else [block['lyric']]
+            if joined[i + 1]:
+                parts[-1:] = re.split(r'(?<=\s)(?=\S+$)', parts[-1])
+            split_blocks.append({**block, 'lyric': parts[0], 'joined': joined[i]})
+            split_blocks += [{'chord': Chord('', self, self._display_style), 'lyric': part} for part in parts[1:]]
+        return split_blocks
 
     @property
     def sections(self):
@@ -322,7 +335,8 @@ class Song(models.Model):
 
         try:
             sections = {i['id']: i for i in sections}
-            sections = [sections[i] for i in new_section_order if i in sections]
+            sections = [{**sections[i], 'is_repeat': i in new_section_order[:n]}
+                        for n, i in enumerate(new_section_order) if i in sections]
         except Exception:
             sections = ['Error rendering song - check the verse order is okay']
 

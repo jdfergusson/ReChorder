@@ -144,10 +144,12 @@ def _get_optional_line_breaks_setting(request):
     return opt_line_breaks
 
 
-def _get_display_full_song_order(request):
-    display_full_song_order = \
-        request.session['display_full_song_order'] = bool(request.session.get('display_full_song_order', False))
-    return display_full_song_order
+def _get_repeats(request):
+    """ How to show sections that come up more than once: not at all, just the title, or in full """
+    if request.session.get('repeats') not in ('hide', 'title', 'full'):
+        # This used to be an on/off setting, so carry over what people had chosen
+        request.session['repeats'] = 'full' if request.session.get('display_full_song_order') else 'hide'
+    return request.session['repeats']
 
 
 def _get_hide_section_hr(request):
@@ -165,9 +167,11 @@ def _get_hide_nav_buttons(request):
     return hide_nav_buttons
 
 
-def _get_distinguish_choruses(request):
-    distinguish_choruses = request.session['distinguish_choruses'] = bool(request.session.get('distinguish_choruses', False))
-    return distinguish_choruses
+def _get_colour_sections(request):
+    # This used to be called distinguish_choruses, so carry over what people had chosen
+    colour_sections = request.session['colour_sections'] = \
+        bool(request.session.get('colour_sections', request.session.get('distinguish_choruses', False)))
+    return colour_sections
 
 
 def _get_visual_style(request):
@@ -176,7 +180,7 @@ def _get_visual_style(request):
         'hide_section_hr': _get_hide_section_hr(request),
         'hide_chord_highlight': _get_hide_chord_highlight(request),
         'hide_nav_buttons': _get_hide_nav_buttons(request),
-        'distinguish_choruses': _get_distinguish_choruses(request),
+        'colour_sections': _get_colour_sections(request),
     }
     classes = [name.replace('_', '-') for name, is_on in settings.items() if is_on]
     return {**settings, 'visual_style_classes': ' '.join(classes)}
@@ -350,7 +354,7 @@ def _get_base_song_context_dict(request, song, item_in_set=None):
         'set_is_editable': set_is_editable,
         'chord_display_style': _get_display_style(request),
         'opt_line_breaks': _get_optional_line_breaks_setting(request),
-        'display_full_song_order': _get_display_full_song_order(request),
+        'repeats': _get_repeats(request),
         'is_verse_order_okay': not bool(song.check_verse_order()),
         'beaming_enabled': _is_beaming(request),
         'available_tags': Tag.objects.all().order_by(Lower('name')),
@@ -860,7 +864,7 @@ def set_print(request, set_id):
         'songs': songs,
         'set_id': this_set.pk,
         'opt_line_breaks': _get_optional_line_breaks_setting(request),
-        'display_full_song_order': _get_display_full_song_order(request),
+        'repeats': _get_repeats(request),
         **_get_base_context(request),
     }
 
@@ -1102,7 +1106,7 @@ def song_print(request, song_id):
     context = {
         'songs': songs,
         'opt_line_breaks': _get_optional_line_breaks_setting(request),
-        'display_full_song_order': _get_display_full_song_order(request),
+        'repeats': _get_repeats(request),
         **_get_base_context(request),
     }
 
@@ -1306,7 +1310,9 @@ def settings_set(request):
         request.session['selected_chord_shapes'] = [int(i) for i in json.loads(request.POST['permitted_shapes'])]
     if 'display_style' in request.POST:
         request.session['chord_display_style'] = request.POST['display_style']
-    for name in ('opt_line_breaks', 'display_full_song_order', 'distinguish_choruses',
+    if 'repeats' in request.POST:
+        request.session['repeats'] = request.POST['repeats']
+    for name in ('opt_line_breaks', 'colour_sections',
                  'hide_section_hr', 'hide_chord_highlight', 'hide_nav_buttons'):
         if name in request.POST:
             request.session[name] = bool(json.loads(request.POST[name]))

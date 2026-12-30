@@ -1,29 +1,33 @@
 {% load rechorder_tags %}
 {% load i18n %}
 
-{# Text without a section heading has the code for a chorus but no title, so it isn't marked as one #}
+{# Text without a section heading has the code for a chorus but no title, so it isn't given a type #}
 {% if not is_verse_order_okay  %}
     <div class="error-box">
         <h2>Errors in verse order</h2><br>
         Please fix errors in the verse order before using the song
     </div>
 {% else %}
-    {% if display_full_song_order %}
+    {% if repeats == 'title' or repeats == 'full' %}
         {% for section in song.expanded_sections %}
-            <div class="song-section{% if not section.is_lyrical %} instrumental{% endif %}{% if section.title and section.code == 'c' %} chorus{% endif %}">
+            <div class="song-section{% if not section.is_lyrical %} instrumental{% endif %}{% if section.title %} section-{{ section.code }}{% endif %}">
             <div class="section-content">
-            <h3 class="section-title">{{ section.title }}</h3>
+            <h3 class="section-title{% if repeats == 'title' and section.is_repeat %} title-only{% endif %}">{{ section.title }}</h3>
+            {% if repeats == 'full' or not section.is_repeat %}
             {% for subsection in section.subsections %}
                 {% for long_line in subsection %}
                     <div class="container">
                     {% for small_line in long_line %}
+                        <div class="word">
                         {% for block in small_line %}
+                            {% if not block.joined and not forloop.first %}</div><div class="word">{% endif %}
                             <div class="block">
                                 <div class="block-chord{% if block.chord.display_style == 'roman' %} roman{% endif %}">
                                     <mark>{{ block.chord.id }}<sup>{{ block.chord.quality }}</sup>{{ block.chord.formatted_bass_note }}</mark>
                                 </div><div class="block-lyric">{{ block.lyric | safe}}</div>
                             </div>
                         {% endfor %}
+                        </div>
                         {% if opt_line_breaks %}
                             </div><div class="container">
                         {% endif %}
@@ -31,26 +35,30 @@
                     </div>
                 {% endfor %}
             {% endfor %}
+            {% endif %}
             </div>
             <hr class="song-section-hr">
             </div>
         {% endfor %}
     {% else %}
         {% for section in song.sections %}
-            <div class="song-section{% if not section.is_lyrical %} instrumental{% endif %}{% if section.title and section.code == 'c' %} chorus{% endif %}">
+            <div class="song-section{% if not section.is_lyrical %} instrumental{% endif %}{% if section.title %} section-{{ section.code }}{% endif %}">
             <div class="section-content">
             <h3 class="section-title">{{ section.title }}</h3>
             {% for subsection in section.subsections %}
                 {% for long_line in subsection %}
                     <div class="container">
                     {% for small_line in long_line %}
+                        <div class="word">
                         {% for block in small_line %}
+                            {% if not block.joined and not forloop.first %}</div><div class="word">{% endif %}
                             <div class="block">
                                 <div class="block-chord{% if block.chord.display_style == 'roman' %} roman{% endif %}">
                                     <mark>{{ block.chord.id }}<sup>{{ block.chord.quality }}</sup>{{ block.chord.formatted_bass_note }}</mark>
                                 </div><div class="block-lyric">{{ block.lyric | safe}}</div>
                             </div>
                         {% endfor %}
+                        </div>
                         {% if opt_line_breaks %}
                             </div><div class="container">
                         {% endif %}

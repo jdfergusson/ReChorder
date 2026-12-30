@@ -365,7 +365,7 @@ h3 {
 }
 
 /* The bold headings. Other h2s and h3s are used for things like the artist, which look like normal text. */
-h1, .section-title, #resizer h2, #formatting-settings h2, .transposer h2, #collaborators h2, #syntax-help h2,
+h1, .section-title, #formatting-settings summary h2, .transposer h2, #collaborators h2, #syntax-help h2,
 .error-box h2 {
     font-family: 'Outfit', 'GothicA1', sans-serif;
     font-weight: bold;
@@ -537,11 +537,6 @@ hr {
     padding-right: 0.7em;
 }
 
-/* This applies when hovering too, so it goes red as soon as it's clicked */
-#fs-c-toggle.chords-off {
-    background-color: $col-bad;
-}
-
 /* Goes in .resizer-buttons, and is the same height as the image buttons */
 .resizer-buttons>.text-btn {
     padding: (0.15em + $text-offset) 0.15em (0.15em - $text-offset) 0.15em;
@@ -618,13 +613,11 @@ hr {
     transform: rotate(-90deg);
 }
 
+/* The switches, spaced the same as .formatting-row */
 #formatting-settings .left-and-right {
     font-size: large;
     color: $col-text;
-}
-
-#formatting-settings .left-and-right + .left-and-right {
-    margin-top: $spacing-width;
+    margin-bottom: $spacing-width*0.8;
 }
 
 /**********************************************************
@@ -969,6 +962,11 @@ input[type=image].img-btn {
     flex-wrap: wrap;
 }
 
+/* Blocks with no space between them, which have to stay on the same line */
+.word {
+    display: flex;
+}
+
 .section-title {
     font-size: large;
     /*text-decoration: underline;*/
@@ -976,6 +974,12 @@ input[type=image].img-btn {
     padding-top: 0em;
     padding-bottom: 0.3em;
     display: block;
+}
+
+/* A repeated section, when only the titles of those are shown */
+.section-title.title-only {
+    font-style: italic;
+    padding-left: 20px;
 }
 
 .song-section-hr {
@@ -1038,17 +1042,31 @@ mark {
     opacity: 0;
 }
 
-.distinguish-choruses .song-section.chorus {
-    .block-lyric {
+.colour-sections {
+    /* The section types are listed in SECTION_NAMES in models.py. None are green, so that the chords stand out. */
+    @each $code, $colour in (
+        'v': #e8f1fa,
+        'c': #fdf0d5,
+        'b': #efe6fa,
+        'p': #fce6ec,
+        'm': #dff3f3,
+        'i': #ececef,
+        'o': #f1e7dc,
+    ) {
+        .section-#{$code} .section-content {
+            background-color: $colour;
+            border-radius: $small-radius;
+            padding: 0 5px 5px 5px;
+        }
+    }
+
+    .section-c .block-lyric {
         font-style: italic;
     }
 
-    /* The left margin and padding together indent the text by 20px */
-    .section-content {
-        background-color: #eff5f9;
-        border-radius: $small-radius;
-        margin: 0 0 0 15px;
-        padding: 0 5px 5px 5px;
+    /* Without the dividers, there'd be no gap between the colours */
+    &.hide-section-hr .section-content {
+        margin-bottom: 0.5em;
     }
 }
 
