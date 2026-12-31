@@ -1133,6 +1133,11 @@ mark {
 .song-columns {
     display: block;
     column-gap: 2em;
+
+    /* Errors go across the top, rather than being split between the columns */
+    .error-box {
+        column-span: all;
+    }
 }
 
 /* columns.js adds this when there's more than one column, to give them more room */
@@ -1656,10 +1661,45 @@ input:checked + .toggle-slider:before {
     text-align: center;
 }
 
-#share button img {
+#share button img, #openlp-plugin button img {
     height: 1.3em;
     margin-right: 0.4em;
     vertical-align: middle;
+}
+
+/* How to install the OpenLP plugin */
+#openlp-plugin {
+    max-width: 40em;
+    margin: 0 auto;
+    color: $col-text-dark;
+    line-height: 1.5;
+
+    li {
+        margin-bottom: 1em;
+    }
+
+    > .section-title {
+        display: block;
+        margin-top: 1em;
+    }
+
+    details {
+        border-top: $panel-border;
+        padding: $spacing-width 0;
+    }
+
+    /* These are names of files and folders, and addresses */
+    em, dd {
+        font-style: normal;
+        font-family: monospace;
+        overflow-wrap: anywhere;
+    }
+
+    .openlp-plugin-hint {
+        margin: 0.3em 0 0 0;
+        font-size: 0.9em;
+        color: $col-text-muted;
+    }
 }
 
 #share-qrcode {

@@ -12,13 +12,8 @@
     var current_tag_excl_filters = [];
 
     function toggleTab(tab) {
-        $('#areyousure').hide();
-        $('#success').hide();
-
-        if (tab != 'editor') {
-            $('#editor').hide();
-            $('#btn-toggle-editor').removeClass('img-action-selected');
-        }
+        $('.tab-container').not('#' + tab).hide();
+        $('.tab-list img').not('#btn-toggle-' + tab).removeClass('img-action-selected');
 
         $('#' + tab).toggle();
         $('#btn-toggle-' + tab).toggleClass('img-action-selected');
@@ -263,6 +258,7 @@
 
         $('#filters').hide();
         $('#btn-toggle-filters').click(function() {toggleTab('filters');});
+        $('#btn-toggle-share').click(function() {toggleTab('share');});
 
         $('.tag-filter-button').click(changeTagFilters);
         $('#btn-clear-all-filters').click(clearAllFilters);
@@ -291,6 +287,9 @@
     <ul class="tab-list">
         <li>
             <img class="img-actions" id="btn-toggle-filters" src="{% static 'rechorder/icons/mdi-magnify.svg' %}">
+        </li>
+        <li>
+            <img class="img-actions" id="btn-toggle-share" title="Use these songs in OpenLP" src="{% static 'rechorder/icons/mdi-share-outline.svg' %}">
         </li>
         {# These aren't tabs. The first is the furthest right. #}
         {% if user %}
@@ -346,7 +345,24 @@
                 </td>
             </tr>
         </table>
-        
+
+    </div>
+
+    <div class="tab-container" id="share" hidden>
+        <div class="centred-div">
+            {% if has_openlp_plugin %}
+                <h2 class="section-title">OpenLP plugin</h2>
+                <p>Adds songs and sets to OpenLP, and keeps the songs up to date.</p>
+                <form action="{% url 'openlp_plugin' %}">
+                    <button><img src="{% static 'rechorder/icons/mdi-file-download-outline.svg' %}" alt="">Get the OpenLP plugin</button>
+                </form>
+            {% endif %}
+            <h2 class="section-title">OpenLyrics files</h2>
+            <p>A zip of all the songs as they are now, to import into OpenLP or other software yourself.</p>
+            <form action="{% url 'songs.download_xml' %}">
+                <button><img src="{% static 'rechorder/icons/mdi-file-download-outline.svg' %}" alt="">Download as XML</button>
+            </form>
+        </div>
     </div>
 {% endblock %}
 

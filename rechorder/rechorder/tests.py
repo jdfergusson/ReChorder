@@ -1,5 +1,10 @@
+import io
+import json
 import re
+import zipfile
 from html import unescape
+from pathlib import Path
+from unittest.mock import patch
 
 from django.template.loader import render_to_string
 from django.test import Client, TestCase
@@ -15,8 +20,10 @@ from rechorder.urls import urlpatterns
 # Anyone can use these. They mustn't change songs or sets.
 PUBLIC = {
     'index', 'songs', 'song', 'song.print', 'song.xml', 'song.verse_order_errors', 'song.transpose',
-    'songs.download_xml', '_download',
-    'sets', 'set', 'set.print', 'set.song',
+    'songs.download_xml', 'songs.openlp', 'openlp_plugin', 'openlp_plugin.download', '_download',
+    'sets', 'set', 'set.print', 'set.openlp', 'set.song',
+    # These are only for public sets
+    'sets.openlp', 'set.openlp_songs',
     'beaming.toggle', 'beaming.status', 'slave', 'slave_to', 'slave_token',
     'settings', 'settings.set',
     # These do their own checks
@@ -204,6 +211,139 @@ class PermissionTests(TestCase):
         self.assertContains(self.client_for().get(song_in_set), 'Line 1<br>Line 2')
         # and use the title to get to the song
         self.assertContains(self.client_for().get(song_in_set), '<h1 id="song-title"><a href="{}">'.format(self.url('song')))
+
+
+class OpenLPTests(TestCase):
+    def setUp(self):
+        self.set = Set.objects.create(name='Sunday Morning')
+
+    def add_song(self, **kwargs):
+        song = Song.objects.create(**{
+            'title': 'Song', 'artist': 'Artist', 'original_key': 0, 'verse_order': 'v1', 'raw': '{v1}\nHi', **kwargs})
+        # In reverse, to check that they're sorted
+        ItemInSet.objects.create(set=self.set, song=song, index_in_set=-song.pk, sounding_key_index=0,
+                                 item_type=ItemInSet.ItemInSetType.SONG)
+
+    def get_items(self):
+        response = self.client.get(reverse('set.openlp', args=[self.set.pk]))
+        self.assertEqual(response['Content-Disposition'], 'attachment; filename="sunday-morning.osz"')
+        with zipfile.ZipFile(io.BytesIO(response.content)) as zip_file:
+            core, *items = json.loads(zip_file.read('service_data.osj'))
+        self.assertEqual(core['openlp_core']['openlp-servicefile-version'], 3)
+        return [item['serviceitem'] for item in items]
+
+    def get_slides(self):
+        [item] = self.get_items()
+        return [(slide['verseTag'], slide['raw_slide']) for slide in item['data']]
+
+    def test_song(self):
+        self.add_song(title="It's a Song (Live)", artist='First Person & Second Person', verse_order='v1 c v1',
+                      raw='{i!}\n[A] [B]\n{v1}\n[A]One \\two\n\nTh[B]ree\n{c}\nFour & five')
+        verse = 'One\ntwo\n[---]\nThree'
+        self.assertEqual(self.get_slides(), [('V1', verse), ('C1', 'Four & five'), ('V1', verse)])
+
+        header = self.get_items()[0]['header']
+        self.assertEqual((header['name'], header['title']), ('songs', "It's a Song (Live)"))
+        self.assertRegex(header['data']['title'], '^its a song live @from rechorder [0-9]+ [0-9a-f]{8}$')
+        self.assertEqual(header['data']['authors'], 'First Person, Second Person')
+        # OpenLP breaks the XML if it has a declaration
+        self.assertTrue(header['xml_version'].startswith('<song '))
+
+    def test_each_version_of_a_song_is_different(self):
+        """ OpenLP uses the title to choose between its copy of the song and ours """
+        self.add_song()
+        original = self.get_items()[0]['header']
+        self.assertEqual(self.get_items()[0]['header'], original)
+
+        song = Song.objects.get()
+        song.raw = '{v1}\nChanged'
+        song.save()
+        changed = self.get_items()[0]['header']
+        self.assertNotEqual(changed['data']['title'], original['data']['title'])
+        # That's not in the title that's shown on the screen
+        self.assertEqual(changed['title'], 'Song')
+
+        # and it's only for service files
+        self.assertNotIn('ReChorder', song.to_xml())
+
+    def test_only_songs_are_included_in_order(self):
+        self.add_song(title='Last')
+        self.add_song(title='Instrumental', raw='{i!}\n[A]')
+        self.add_song(title='First')
+        ItemInSet.objects.create(set=self.set, index_in_set=0, item_type=ItemInSet.ItemInSetType.TEXT, title='Notices')
+        self.assertEqual([item['header']['title'] for item in self.get_items()], ['First', 'Last'])
+
+    def test_no_verse_order_or_artist(self):
+        self.add_song(verse_order='', artist=None, raw='{v1}\nOne\n{m2}\nTwo')
+        self.assertEqual(self.get_slides(), [('V1', 'One'), ('O2', 'Two')])
+        self.assertEqual(self.get_items()[0]['header']['data']['authors'], 'Author Unknown')
+
+    def test_no_section_headings(self):
+        self.add_song(verse_order='', raw='[A]One\nTwo')
+        self.assertEqual(self.get_slides(), [('C1', 'One\nTwo')])
+
+    def test_empty_set(self):
+        self.assertEqual(self.get_items(), [])
+
+    def test_library_for_plugin(self):
+        self.add_song(title='First')
+        self.add_song(title='Instrumental', raw='{i!}\n[A]')
+        self.add_song(title='Deleted', is_deleted=True)
+        # These characters aren't allowed in XML
+        self.add_song(title='Broken', raw='{v1}\n\x01')
+        with self.assertLogs('rechorder.openlp', 'ERROR'):
+            library = self.client.get(reverse('songs.openlp')).json()
+        self.assertEqual((library['failed'], library['without_lyrics']), (['Broken'], ['Instrumental']))
+        [song] = library['songs']
+        self.assertEqual((song['id'], song['title']), (Song.objects.get(title='First').pk, 'First'))
+        self.assertRegex(song['version_name'], '^From ReChorder {} [0-9a-f]{{8}}$'.format(song['id']))
+
+        # It's the same as in service files, so that OpenLP uses the plugin's copy of the song for them
+        Song.objects.get(title='Broken').delete()
+        Song.objects.get(title='Deleted').delete()
+        [item] = self.get_items()
+        self.assertEqual(item['header']['xml_version'], song['xml'])
+        self.assertIn('<title>{}</title>'.format(song['version_name']), song['xml'])
+
+    def test_sets_for_plugin(self):
+        self.add_song(title='Last')
+        self.add_song(title='Instrumental', raw='{i!}\n[A]')
+        self.add_song(title='First')
+        ItemInSet.objects.create(set=self.set, index_in_set=0, item_type=ItemInSet.ItemInSetType.TEXT, title='Notices')
+        owner = User.objects.create(uuid='owner-uuid', name='owner', password='x')
+        newer_set = Set.objects.create(name='Evening', owner=owner.uuid)
+        private_set = Set.objects.create(name='Private', owner=owner.uuid, is_public=False)
+
+        sets = self.client.get(reverse('sets.openlp')).json()['sets']
+        self.assertEqual([(s['id'], s['name'], s['owner'], s['song_count']) for s in sets], [
+            (newer_set.pk, 'Evening', 'owner', 0), (self.set.pk, 'Sunday Morning', '', 3)])
+
+        library = self.client.get(reverse('set.openlp_songs', args=[self.set.pk])).json()
+        self.assertEqual([song['title'] for song in library['songs']], ['First', 'Last'])
+        self.assertEqual(library['without_lyrics'], ['Instrumental'])
+        self.assertEqual(self.client.get(reverse('set.openlp_songs', args=[private_set.pk])).status_code, 404)
+
+    def test_plugin_download(self):
+        self.assertContains(self.client.get(reverse('songs')), reverse('openlp_plugin'))
+        page = self.client.get(reverse('openlp_plugin'), secure=True)
+        self.assertContains(page, reverse('openlp_plugin.download'))
+        self.assertContains(page, 'https://testserver/')
+
+        response = self.client.get(reverse('openlp_plugin.download'), secure=True)
+        with zipfile.ZipFile(io.BytesIO(response.content)) as zip_file:
+            files = {name: zip_file.read(name).decode() for name in zip_file.namelist()}
+        folder = 'contrib/plugins/rechorder/'
+        self.assertEqual(files[folder + 'address.txt'], 'https://testserver/')
+        self.assertIn('class RechorderPlugin', files[folder + 'rechorderplugin.py'])
+        self.assertTrue(all(re.fullmatch(folder + r'(\w+\.py|address\.txt)', name) for name in files), files.keys())
+
+    def test_plugin_not_deployed(self):
+        with patch('rechorder.openlp.PLUGIN_FOLDER', Path('/nonexistent')):
+            songs = self.client.get(reverse('songs'))
+            self.assertNotContains(songs, reverse('openlp_plugin'))
+            self.assertContains(songs, reverse('songs.download_xml'))
+            for name in ('openlp_plugin', 'openlp_plugin.download'):
+                self.assertEqual(self.client.get(reverse(name)).status_code, 404)
 
 
 class SongHistoryTests(TestCase):

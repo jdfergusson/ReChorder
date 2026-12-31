@@ -394,6 +394,9 @@
                 <form action="{% url 'set.print' set.pk %}">
                     <button><img src="{% static 'rechorder/icons/mdi-printer.svg' %}" alt="">Print all the songs</button>
                 </form>
+                <form action="{% url 'set.openlp' set.pk %}">
+                    <button><img src="{% static 'rechorder/icons/mdi-file-download-outline.svg' %}" alt="">Download for OpenLP</button>
+                </form>
             {% endif %}
             {% if user %}
                 <form action="{% url 'set.duplicate' set.pk %}" method="post">

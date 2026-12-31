@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block subtitle %}
-    Settings -
+    Your Account -
 {% endblock %}
 
 {% block javascript %}
@@ -42,11 +42,6 @@
         {% endfor %}
 
         $('#text-device-name').val("{{ device_name|escapejs }}");
-
-        $('#btn-download-xml').click(function() {
-            window.location.href = "{% url 'songs.download_xml' %}";
-
-        });
     });
 {% endblock %}
 
@@ -55,7 +50,7 @@
 {% endblock %}
 
 {% block title %}
-    <h1>Settings</h1>
+    <h1>Your Account</h1>
 {% endblock %}
 
 {% block content %}
@@ -91,18 +86,5 @@
                 {% endfor %}
             </ul>
         </form>
-    </div>
-
-    <div class="settings-section">
-        <h1 class="section-title">OpenLP Download</h1>
-
-        <h2><p class="left-and-right">
-            <span>Download all songs in OpenLyric format</span>
-            <span>
-                <a class="img-btn" href="{% url 'songs.download_xml' %}">
-                    <img src="{% static 'rechorder/icons/mdi-file-download-outline.svg' %}">
-                </a>
-            </span>
-        </p></h2>
     </div>
 {% endblock %}
