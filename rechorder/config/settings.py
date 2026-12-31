@@ -26,6 +26,11 @@ STATICFILES_DIRS = [
 STATICFILES_FINDERS = [
     'compressor.finders.CompressorFinder',
 ]
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    # Makes browsers download icons and scripts again when they change
+    'staticfiles': {'BACKEND': 'rechorder.storage.VersionedStaticFilesStorage'},
+}
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/1.11/howto/deployment/checklist/
