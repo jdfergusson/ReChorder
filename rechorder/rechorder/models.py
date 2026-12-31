@@ -134,6 +134,11 @@ class Song(models.Model):
         first = unicodedata.normalize('NFD', self.title.strip())[:1].upper()
         return first if first.isascii() and first.isalpha() else '#'
 
+    @property
+    def authors(self):
+        """ The names of everyone in the artist field """
+        return [name.strip() for name in re.split(r'[;,&\+]', self.artist or '') if name.strip()]
+
     def check_verse_order(self):
         problems = []
 
@@ -165,7 +170,7 @@ class Song(models.Model):
 
         return problems
 
-    def to_xml(self):
+    def to_xml(self, alternate_title=None):
         _song = ElementTree.Element('song', {
             'xmlns': 'http://openlyrics.info/namespace/2009/song',
             'version': '0.9',
@@ -176,12 +181,14 @@ class Song(models.Model):
         _titles = ElementTree.SubElement(_properties, 'titles')
         _title = ElementTree.SubElement(_titles, 'title')
         _title.text = self.title
+        if alternate_title is not None:
+            ElementTree.SubElement(_titles, 'title').text = alternate_title
 
         _authors = ElementTree.SubElement(_properties, 'authors')
-        authors = re.split(r'[;,&\+]', self.artist)
-        for author in authors:
+        # OpenLP needs there to be an author, even if it's empty
+        for author in self.authors or ['']:
             _author = ElementTree.SubElement(_authors, 'author')
-            _author.text = author.strip()
+            _author.text = author
 
         if self.verse_order.strip():
             _verse_order = ElementTree.SubElement(_properties, 'verseOrder')
@@ -193,7 +200,8 @@ class Song(models.Model):
             _lines = None
             if section['is_lyrical'] and section['subsections']:
                 _verse = ElementTree.SubElement(_lyrics, 'verse', {
-                    'name': section['id'],
+                    # Songs without any section headings don't have an ID
+                    'name': section.get('id', section['code']),
                 })
                 for subsection in section['subsections']:
                     # Set break=optional (can we make it mandatory?)

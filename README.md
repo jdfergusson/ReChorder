@@ -33,6 +33,11 @@ python ./manage.py runserver
 
 Then navigate to `localhost:8000` in a browser
 
+### OpenLP plugin
+
+`openlp-plugin` has a plugin for OpenLP that downloads songs and sets from ReChorder. It's separate from the website, and has
+its own [README](openlp-plugin/README.md).
+
 ### Icons
 
 Icons are from the MDI series, found here: https://iconify.design/icon-sets/mdi/

@@ -1,4 +1,5 @@
 from django.http import (
+    Http404,
     HttpResponse,
     HttpResponseNotFound,
     HttpResponseBadRequest,
@@ -18,7 +19,7 @@ from django.template.loader import render_to_string
 from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.db.utils import IntegrityError
 from django.db.models.functions import Lower
 
@@ -35,6 +36,7 @@ from rechorder.music_handler.interpret import KEYS, ABSOLUTE_LOOKUP, interpret_a
 
 
 from .models import Song, SongRevision, Set, Beam, User, ItemInSet, Tag
+from .openlp import get_library, has_plugin, write_plugin, write_service
 
 
 def _get_selected_chord_shapes(request):
@@ -874,6 +876,42 @@ def set_print(request, set_id):
 
     return render(request, 'rechorder/print_set.html', context)
 
+
+def _get_songs_in_set(this_set):
+    items = this_set.items.filter(item_type=ItemInSet.ItemInSetType.SONG).select_related('song')
+    return [item.song for item in items.order_by('index_in_set')]
+
+
+def set_openlp(request, set_id):
+    """ Downloads the songs in the set as an OpenLP service file """
+    this_set = get_object_or_404(Set, pk=set_id)
+
+    response = HttpResponse(content_type='application/x-openlp-service')
+    write_service(_get_songs_in_set(this_set), response)
+    response['Content-Disposition'] = 'attachment; filename="{}.osz"'.format(slugify(this_set.name) or 'set')
+    return response
+
+
+def sets_openlp(request):
+    """ The sets that our OpenLP plugin (in openlp-plugin) can use. It doesn't log in, so that's only public ones. """
+    this_is_a_song = Q(items__item_type=ItemInSet.ItemInSetType.SONG)
+    public_sets = Set.objects.filter(is_public=True).annotate(song_count=Count('items', filter=this_is_a_song))
+    # Sets can belong to a guest's session, which doesn't have a name
+    owners = dict(User.objects.values_list('uuid', 'name'))
+    return JsonResponse({'sets': [{
+        'id': this_set.pk,
+        'name': this_set.name,
+        'owner': owners.get(this_set.owner, ''),
+        'created_at': this_set.created_at.isoformat(),
+        'song_count': this_set.song_count,
+    } for this_set in public_sets.order_by('-created_at')]})
+
+
+def set_openlp_songs(request, set_id):
+    """ The songs in the set, in order, for our OpenLP plugin """
+    return JsonResponse(get_library(_get_songs_in_set(get_object_or_404(Set, pk=set_id, is_public=True))))
+
+
 ##########################################################################################
 # Tags
 ##########################################################################################
@@ -1281,6 +1319,7 @@ def songs(request):
         'current_set_id': current_set_id,
         'song_ids_in_set': song_ids_in_set,
         'tags': Tag.objects.all().order_by(Lower('name')),
+        'has_openlp_plugin': has_plugin(),
         **_get_base_context(request, header_link_songs=reverse('songs'))
     }
     return render(request, 'rechorder/songs.html', context)
@@ -1332,6 +1371,30 @@ def download_xml(request):
         except Exception:
             pass
     response['Content-Disposition'] = 'attachment; filename="rechorder_songs.zip"'
+    return response
+
+
+def songs_openlp(request):
+    """ All of the songs, for our OpenLP plugin (in openlp-plugin) to download """
+    return JsonResponse(get_library(Song.objects.filter(is_deleted=False).order_by('pk')))
+
+
+def openlp_plugin(request):
+    """ How to install our OpenLP plugin """
+    if not has_plugin():
+        raise Http404
+    return render(request, 'rechorder/openlp_plugin.html', {
+        'address': request.build_absolute_uri(reverse('index')),
+        **_get_base_context(request, header_link_songs=reverse('songs'), header_link_back=reverse('songs')),
+    })
+
+
+def openlp_plugin_download(request):
+    if not has_plugin():
+        raise Http404
+    response = HttpResponse(content_type='application/zip')
+    write_plugin(request.build_absolute_uri(reverse('index')), response)
+    response['Content-Disposition'] = 'attachment; filename="rechorder-openlp-plugin.zip"'
     return response
 
 

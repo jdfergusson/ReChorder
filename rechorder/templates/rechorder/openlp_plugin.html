@@ -1,0 +1,110 @@
+{% extends 'rechorder/_base.html' %}
+{% load static %}
+
+{% block subtitle %}
+    OpenLP plugin -
+{% endblock %}
+
+{% block header %}
+    {% include 'rechorder/_header.html' with selected="songs" %}
+{% endblock %}
+
+{% block title %}
+    <h1>OpenLP plugin</h1><br>
+    <h2>Adds the songs and sets from ReChorder to OpenLP, and keeps the songs up to date</h2>
+{% endblock %}
+
+{% block content %}
+    <div id="openlp-plugin">
+        <h2 class="section-title">Installing it</h2>
+        <p>You'll need OpenLP 3.1. Do this on the computer that has OpenLP on it.</p>
+        <ol>
+            <li>
+                <form action="{% url 'openlp_plugin.download' %}">
+                    <button><img src="{% static 'rechorder/icons/mdi-file-download-outline.svg' %}" alt="">Download the plugin</button>
+                </form>
+            </li>
+            <li>
+                <strong>Open the file you downloaded</strong>, which is called <em>rechorder-openlp-plugin.zip</em>. There's
+                one folder inside, called <em>contrib</em>.
+                <p class="openlp-plugin-hint">
+                    On a Mac, it may already have been unzipped, so look for <em>contrib</em> in your downloads.
+                </p>
+            </li>
+            <li>
+                In OpenLP, open the <strong>Tools</strong> menu and choose <strong>Open Data Folder</strong>. A window opens
+                with folders like <em>songs</em> and <em>themes</em> in it.
+            </li>
+            <li>
+                <strong>Copy the <em>contrib</em> folder into that window</strong>, so that it's next to <em>songs</em> and
+                <em>themes</em>.
+            </li>
+            <li><strong>Close OpenLP and open it again.</strong></li>
+            <li>
+                Open the <strong>Tools</strong> menu and choose <strong>Download Songs from ReChorder</strong>. That's it!
+                <p class="openlp-plugin-hint">It's already set up to use <em>{{ address }}</em></p>
+            </li>
+        </ol>
+
+        <h2 class="section-title">Using it</h2>
+        <p>These are both in OpenLP's <strong>Tools</strong> menu:</p>
+        <ul>
+            <li>
+                <strong>Download Songs from ReChorder</strong> adds any new songs to OpenLP, and updates any that have
+                changed in ReChorder. Songs that didn't come from ReChorder aren't changed.
+            </li>
+            <li>
+                <strong>Add Set from ReChorder to Service</strong> lets you choose a public set, and adds its songs to the
+                end of the current service.
+            </li>
+        </ul>
+
+        <details>
+            <summary>
+                <h2 class="section-title">If it isn't in the Tools menu</h2>
+                <img src="{% static 'rechorder/icons/mdi-chevron-right.svg' %}" alt="">
+            </summary>
+            <ul>
+                <li>Make sure that you closed OpenLP completely and opened it again.</li>
+                <li>
+                    Choose <strong>Open Data Folder</strong> again, and check that <em>contrib</em> is directly inside it.
+                    If it's inside another folder, such as <em>rechorder-openlp-plugin</em>, move it out of there. It should
+                    have a folder called <em>plugins</em> in it, with <em>rechorder</em> inside that.
+                </li>
+                <li>In OpenLP, choose <strong>About</strong> in the <strong>Help</strong> menu, and check that it's version 3.1.</li>
+                <li>
+                    If you've changed where OpenLP keeps its data, <em>contrib</em> has to go in the original place instead:
+                    <dl>
+                        <dt>Windows</dt>
+                        <dd>%APPDATA%\openlp\data</dd>
+                        <dt>Mac</dt>
+                        <dd>~/Library/Application Support/openlp/Data</dd>
+                        <dt>Linux (Flatpak)</dt>
+                        <dd>~/.var/app/org.openlp.OpenLP/data/openlp</dd>
+                        <dt>Linux (other)</dt>
+                        <dd>~/.local/share/openlp</dd>
+                    </dl>
+                </li>
+            </ul>
+        </details>
+
+        <details>
+            <summary>
+                <h2 class="section-title">Updating or removing it</h2>
+                <img src="{% static 'rechorder/icons/mdi-chevron-right.svg' %}" alt="">
+            </summary>
+            <p>
+                To update the plugin, install it again in the same way. If you're asked about files that are already there,
+                choose to replace them. You only need to do this for a new version of the plugin, not for new songs.
+            </p>
+            <p>
+                If you have other plugins in <em>contrib</em>, don't replace the whole folder on a Mac, as that deletes them.
+                Copy the <em>rechorder</em> folder into <em>plugins</em> instead.
+            </p>
+            <p>
+                To remove it, close OpenLP and delete the <em>rechorder</em> folder from <em>plugins</em>, which is in
+                <em>contrib</em>. The songs stay in OpenLP.
+            </p>
+        </details>
+    </div>
+{% endblock %}
