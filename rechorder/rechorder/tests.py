@@ -1,6 +1,8 @@
 import io
 import json
+import os
 import re
+import tempfile
 import zipfile
 from html import unescape
 from pathlib import Path
@@ -12,6 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from rechorder.models import Beam, ItemInSet, Set, Song, SongRevision, Tag, User
+from rechorder.storage import VersionedStaticFilesStorage
 from rechorder.urls import urlpatterns
 
 # Every URL must be in exactly one of these lists. If you've added a URL and test_all_urls_are_listed is failing,
@@ -630,6 +633,27 @@ class SettingsTests(TestCase):
                 for text in ('id="show-nav-buttons"', "'hide_nav_buttons':"):
                     self.assertEqual(text in response.content.decode(), has_nav_buttons)
         self.assertNotContains(self.client.get(reverse('settings')), 'id="chord-display-style"')
+
+
+class StaticFileTests(TestCase):
+    def test_addresses_change_with_the_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            storage = VersionedStaticFilesStorage(folder, '/static/')
+            icon = Path(folder, 'icon.svg')
+            icon.write_text('old')
+            old_url = storage.url('icon.svg')
+            self.assertRegex(old_url, r'^/static/icon\.svg\?v=[0-9a-f]{8}$')
+            self.assertEqual(storage.url('icon.svg'), old_url)
+
+            icon.write_text('new')
+            os.utime(icon, (0, 0))
+            self.assertNotEqual(storage.url('icon.svg'), old_url)
+            self.assertEqual(storage.url('missing.svg'), '/static/missing.svg')
+
+    def test_pages_use_them(self):
+        html = self.client.get(reverse('songs')).content.decode()
+        for name in ('icons/mdi-magnify.svg', 'js/common.js'):
+            self.assertRegex(html, re.escape(name) + r'\?v=[0-9a-f]{8}"')
 
 
 class SongListTests(TestCase):
